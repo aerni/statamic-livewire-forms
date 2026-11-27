@@ -44,14 +44,16 @@ it('seeds new field views from the published legacy views', function () {
 
     (new PublishNewThemeViews('aerni/livewire-forms'))->update();
 
-    expect(File::get($theme.'/fields/short_answer.blade.php'))->toBe('custom default')
-        ->and(File::get($theme.'/fields/email.blade.php'))->toBe('custom default')
-        ->and(File::get($theme.'/fields/name.blade.php'))->toBe('custom default')
-        ->and(File::get($theme.'/fields/phone.blade.php'))->toBe('custom default')
-        ->and(File::get($theme.'/fields/website.blade.php'))->toBe('custom default')
-        ->and(File::get($theme.'/fields/number.blade.php'))->toBe('custom default')
-        ->and(File::get($theme.'/fields/date_picker.blade.php'))->toBe('custom default')
-        ->and(File::get($theme.'/fields/time_picker.blade.php'))->toBe('custom default')
+    $package = dirname(__DIR__, 2).'/resources/views/default';
+
+    expect(File::get($theme.'/fields/short_answer.blade.php'))->toBe(File::get($package.'/fields/short_answer.blade.php'))
+        ->and(File::get($theme.'/fields/email.blade.php'))->toBe(File::get($package.'/fields/email.blade.php'))
+        ->and(File::get($theme.'/fields/name.blade.php'))->toBe(File::get($package.'/fields/name.blade.php'))
+        ->and(File::get($theme.'/fields/phone.blade.php'))->toBe(File::get($package.'/fields/phone.blade.php'))
+        ->and(File::get($theme.'/fields/website.blade.php'))->toBe(File::get($package.'/fields/website.blade.php'))
+        ->and(File::get($theme.'/fields/number.blade.php'))->toBe(File::get($package.'/fields/number.blade.php'))
+        ->and(File::get($theme.'/fields/date_picker.blade.php'))->toBe(File::get($package.'/fields/date_picker.blade.php'))
+        ->and(File::get($theme.'/fields/time_picker.blade.php'))->toBe(File::get($package.'/fields/time_picker.blade.php'))
         ->and(File::get($theme.'/fields/multi_choice.blade.php'))->toBe('custom radio')
         ->and(File::get($theme.'/fields/yes_no.blade.php'))->toBe('custom radio')
         ->and(File::get($theme.'/fields/dropdown.blade.php'))->toBe('custom select')

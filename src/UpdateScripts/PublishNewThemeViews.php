@@ -52,14 +52,6 @@ class PublishNewThemeViews extends UpdateScript
     protected function legacyView(string $destination, string $relative): ?string
     {
         $legacy = match ($relative) {
-            'fields/short_answer.blade.php',
-            'fields/email.blade.php',
-            'fields/name.blade.php',
-            'fields/phone.blade.php',
-            'fields/website.blade.php',
-            'fields/number.blade.php',
-            'fields/date_picker.blade.php',
-            'fields/time_picker.blade.php' => 'fields/default.blade.php',
             'fields/multi_choice.blade.php',
             'fields/yes_no.blade.php' => 'fields/radio.blade.php',
             'fields/dropdown.blade.php',
