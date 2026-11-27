@@ -47,7 +47,7 @@ class Step
     {
         return Livewire::current()->fields
             ->intersectByKeys(array_flip($this->fields))
-            ->filter(fn ($field) => ! $field->hidden);
+            ->filter(fn ($field) => $field->type !== 'hidden' && ! $field->hidden);
     }
 
     public function isPrevious(): bool

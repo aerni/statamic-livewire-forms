@@ -204,6 +204,43 @@ it('still validates a visible field inside a group', function () {
         ->assertHasErrors('fields.address.value.street');
 });
 
+it('leaves a hidden field out of the layout and still submits its value', function () {
+    StatamicForm::make('grouped')->formFields([
+        'fields' => [
+            ['handle' => 'campaign', 'field' => ['type' => 'hidden', 'default' => 'spring']],
+            ['handle' => 'address', 'field' => ['type' => 'group', 'fields' => [
+                ['handle' => 'street', 'field' => ['type' => 'short_answer', 'display' => 'Street']],
+                ['handle' => 'source', 'field' => ['type' => 'hidden', 'display' => 'Source', 'default' => 'newsletter']],
+            ]]],
+        ],
+    ])->save();
+
+    Livewire::test(BaseForm::class, ['handle' => 'grouped'])
+        ->assertSuccessful()
+        ->assertSee("showField('address.street')", false)
+        ->assertDontSee("showField('campaign')", false)
+        ->assertDontSee("showField('address.source')", false)
+        ->set('submittableFields', [
+            'campaign' => true,
+            'address' => [
+                'street' => true,
+                'source' => true,
+            ],
+            'honeypot' => true,
+        ])
+        ->set('fields.address.value.street', 'Main')
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    $submission = StatamicForm::find('grouped')->submissions()->first();
+
+    expect($submission->get('campaign'))->toBe('spring')
+        ->and($submission->get('address'))->toEqual([
+            'street' => 'Main',
+            'source' => 'newsletter',
+        ]);
+});
+
 it('drops a group when the group itself is excluded', function () {
     StatamicForm::make('grouped')->formFields([
         'fields' => [

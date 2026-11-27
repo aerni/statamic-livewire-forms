@@ -13,6 +13,11 @@ class Group extends Field
 
     public function fields(): Collection
     {
+        return $this->childFields()->filter(fn (Field $field) => $field->type !== 'hidden' && ! $field->hidden);
+    }
+
+    protected function childFields(): Collection
+    {
         return $this->field->fieldtype()->fields()->all()
             ->pipe($this->setFormFields(...))
             ->map(fn (StatamicField $field) => $this->makeNestedField($field));
@@ -45,7 +50,7 @@ class Group extends Field
      */
     protected function fieldsProperty(): array
     {
-        return $this->fields()
+        return $this->childFields()
             ->map(fn (Field $field) => [
                 'handle' => $field->handle,
                 'conditions' => $field->conditions,
@@ -59,7 +64,7 @@ class Group extends Field
 
     protected function defaultProperty(mixed $default = null): array
     {
-        return $default ?? $this->fields()->map(fn (Field $field) => $field->default)->toArray();
+        return $default ?? $this->childFields()->map(fn (Field $field) => $field->default)->toArray();
     }
 
     protected function rulesProperty(string|array|null $rules = null): array
@@ -68,7 +73,7 @@ class Group extends Field
             return parent::rulesProperty($rules);
         }
 
-        return $this->fields()
+        return $this->childFields()
             ->mapWithKeys(fn (Field $field) => $field->rules)
             ->all();
     }
@@ -77,7 +82,7 @@ class Group extends Field
     {
         return [
             $this->key => $this->display,
-            ...$this->fields()->mapWithKeys(fn (Field $field) => [$field->key => $field->display]),
+            ...$this->childFields()->mapWithKeys(fn (Field $field) => [$field->key => $field->display]),
         ];
     }
 }
