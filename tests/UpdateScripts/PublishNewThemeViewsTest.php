@@ -31,6 +31,37 @@ it('publishes new theme views without replacing existing files', function () {
         ->and(File::get($defaultCheckboxes))->toBe($publishedCheckboxes);
 });
 
+it('seeds new field views from the published legacy views', function () {
+    $theme = ViewManager::absoluteViewPath('legacy');
+
+    File::ensureDirectoryExists($theme.'/fields');
+    File::put($theme.'/fields/default.blade.php', 'custom default');
+    File::put($theme.'/fields/radio.blade.php', 'custom radio');
+    File::put($theme.'/fields/select.blade.php', 'custom select');
+    File::put($theme.'/fields/textarea.blade.php', 'custom textarea');
+    File::put($theme.'/fields/assets.blade.php', 'custom assets');
+    File::put($theme.'/fields/dictionary.blade.php', "@formView('fields.select')");
+
+    (new PublishNewThemeViews('aerni/livewire-forms'))->update();
+
+    expect(File::get($theme.'/fields/short_answer.blade.php'))->toBe('custom default')
+        ->and(File::get($theme.'/fields/email.blade.php'))->toBe('custom default')
+        ->and(File::get($theme.'/fields/name.blade.php'))->toBe('custom default')
+        ->and(File::get($theme.'/fields/phone.blade.php'))->toBe('custom default')
+        ->and(File::get($theme.'/fields/website.blade.php'))->toBe('custom default')
+        ->and(File::get($theme.'/fields/number.blade.php'))->toBe('custom default')
+        ->and(File::get($theme.'/fields/date_picker.blade.php'))->toBe('custom default')
+        ->and(File::get($theme.'/fields/time_picker.blade.php'))->toBe('custom default')
+        ->and(File::get($theme.'/fields/multi_choice.blade.php'))->toBe('custom radio')
+        ->and(File::get($theme.'/fields/yes_no.blade.php'))->toBe('custom radio')
+        ->and(File::get($theme.'/fields/dropdown.blade.php'))->toBe('custom select')
+        ->and(File::get($theme.'/fields/long_answer.blade.php'))->toBe('custom textarea')
+        ->and(File::get($theme.'/fields/upload.blade.php'))->toBe('custom assets')
+        ->and(File::get($theme.'/fields/dictionary.blade.php'))->toBe("@formView('fields.select')")
+        ->and(File::get($theme.'/fields/default.blade.php'))->toBe('custom default')
+        ->and(File::get($theme.'/fields/currency.blade.php'))->not->toBe('custom default');
+});
+
 it('registers the theme view update script', function () {
     expect(collect(app('statamic.update-scripts'))->pluck('class'))
         ->toContain(PublishNewThemeViews::class);
