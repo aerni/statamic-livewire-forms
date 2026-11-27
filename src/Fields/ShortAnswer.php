@@ -13,10 +13,4 @@ class ShortAnswer extends Field
     use WithPlaceholder;
 
     protected string $view = 'short_answer';
-
-    protected function hiddenProperty(?bool $hidden = null): bool
-    {
-        return $hidden ?? $this->input_type === 'hidden'
-            ? true : parent::hiddenProperty();
-    }
 }
