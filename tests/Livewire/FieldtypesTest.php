@@ -36,7 +36,7 @@ it('renders every fieldtype', function () {
         ->assertSee('step="1"', false)
         ->assertSee('<strong>read</strong>', false)
         ->assertSee('bg-yellow-50', false)
-        ->assertSee('$wire.get(', false)
+        ->assertSee('x-sort', false)
         ->assertSee('Speed', false)
         ->assertSee('Quality', false);
 
