@@ -289,11 +289,12 @@ protected array $models = [
 ];
 ```
 
-If you want to change a model for a specific field only, simply use the field's handle as the key instead:
+To change the model for a specific field, use its full handle path as the key. A top-level field uses its handle. For a field inside a group, join the group and field handles with dots.
 
 ```php
 protected array $models = [
     'products' => \App\Fields\ProductDropdown::class,
+    'billing.address.street' => \App\Fields\StreetAddress::class,
 ];
 ```
 

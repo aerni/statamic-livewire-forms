@@ -173,6 +173,51 @@ it('keeps ranking order when mounting, updating, and resetting', function () {
         ->assertSnapshotSetStrict('fields.details.value.priorities', ['speed', 0]);
 });
 
+it('maps field models by their full handle path', function () {
+    $form = new class extends BaseForm
+    {
+        protected array $models = [
+            'street' => Fields\LongAnswer::class,
+            'billing.address.street' => Fields\Email::class,
+        ];
+
+        #[Computed(true)]
+        public function form(): Form
+        {
+            $street = ['handle' => 'street', 'field' => ['type' => 'short_answer']];
+            $address = ['handle' => 'address', 'field' => ['type' => 'group', 'fields' => [$street]]];
+
+            return StatamicForm::make($this->handle)->formFields([
+                'fields' => [
+                    $street,
+                    $address,
+                    ['handle' => 'billing', 'field' => ['type' => 'group', 'fields' => [$address]]],
+                ],
+            ]);
+        }
+
+        public function streetModels(): array
+        {
+            $address = $this->fields->get('address');
+            $billingAddress = $this->fields->get('billing')->fields()->get('address');
+
+            return [
+                'street' => $this->fields->get('street')::class,
+                'address.street' => $address->fields()->get('street')::class,
+                'billing.address.street' => $billingAddress->fields()->get('street')::class,
+            ];
+        }
+    };
+
+    Livewire::test($form, ['handle' => 'model-paths'])
+        ->call('streetModels')
+        ->assertReturned([
+            'street' => Fields\LongAnswer::class,
+            'address.street' => Fields\ShortAnswer::class,
+            'billing.address.street' => Fields\Email::class,
+        ]);
+});
+
 it('binds a currency field inside a group from the config', function () {
     StatamicForm::make('priced')->formFields([
         'fields' => [

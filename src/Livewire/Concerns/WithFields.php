@@ -83,7 +83,7 @@ trait WithFields
         $fieldtype = $field->fieldtype()::class;
         $formFieldtype = $field->formField()?->fieldtype();
 
-        $class = $this->models()->get($field->handle())
+        $class = $this->models()->get(implode('.', $field->handlePath()))
             ?? ($formFieldtype ? $this->models()->get($formFieldtype::class) : null)
             ?? $this->legacyFieldModel($field)
             ?? $this->models()->get($fieldtype);
