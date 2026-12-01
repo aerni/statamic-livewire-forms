@@ -15,7 +15,7 @@ abstract class Field implements Arrayable
     use HandlesProperties;
     use WithDefaultProperties;
 
-    public mixed $value = null;
+    protected mixed $value = null;
 
     public function __construct(protected FormField $field)
     {

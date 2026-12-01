@@ -1,11 +1,16 @@
 <?php
 
 use Aerni\LivewireForms\Exceptions\ReadOnlyPropertyException;
+use Aerni\LivewireForms\Fields\Checkboxes;
 use Aerni\LivewireForms\Fields\ShortAnswer;
+use Aerni\LivewireForms\Livewire\BaseForm;
+use Livewire\Attributes\Computed;
 use Livewire\Livewire;
 use Livewire\Mechanisms\HandleComponents\HandleComponents;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Form as StatamicForm;
+use Statamic\Fields\Field as StatamicField;
+use Statamic\Forms\Form;
 
 beforeEach(function () {
     Blueprint::makeFromFields([
@@ -40,7 +45,99 @@ it('can reset the value', function () {
     $this->field->value('Michael');
     $this->field->resetValue();
 
-    expect($this->field->value())->toBe(null);
+    expect($this->field->value())->toBeNull()
+        ->and(isset($this->field->value))->toBeFalse()
+        ->and($this->field->value ?? 'Fallback')->toBe('Fallback');
+});
+
+it('routes value property assignments through the field accessor', function () {
+    $field = new class(new StatamicField('name', ['type' => 'text', 'default' => 'Anonymous'])) extends ShortAnswer
+    {
+        public function value(mixed $value = null): mixed
+        {
+            if (func_num_args() === 0) {
+                return parent::value();
+            }
+
+            return parent::value(is_string($value) ? strtoupper($value) : $value);
+        }
+    };
+
+    $field->value = 'Michael';
+
+    expect($field->value())->toBe('MICHAEL')
+        ->and($field->value)->toBe('MICHAEL')
+        ->and(isset($field->value))->toBeTrue()
+        ->and($field->value ?? 'Fallback')->toBe('MICHAEL');
+
+    $field->value = 0;
+
+    expect(isset($field->value))->toBeTrue()
+        ->and($field->value ?? 'Fallback')->toBe(0);
+
+    $field->value = null;
+
+    expect($field->value)->toBe('Anonymous')
+        ->and(isset($field->value))->toBeTrue()
+        ->and($field->value ?? 'Fallback')->toBe('Anonymous');
+});
+
+it('checks magic configuration properties with isset and null coalescing', function () {
+    $field = ShortAnswer::make(new StatamicField('name', [
+        'type' => 'text',
+        'options' => ['one' => 'One'],
+    ]));
+
+    expect($field->options ?? [])->toBe(['one' => 'One'])
+        ->and(isset($field->options))->toBeTrue()
+        ->and(isset($field->missing))->toBeFalse()
+        ->and($field->missing ?? 'Fallback')->toBe('Fallback');
+
+    $field->options = [];
+
+    expect(isset($field->options))->toBeTrue()
+        ->and($field->options ?? 'Fallback')->toBe([]);
+});
+
+it('keeps an explicitly cleared checkbox selection', function () {
+    $field = Checkboxes::make(new StatamicField('choices', [
+        'type' => 'checkboxes',
+        'options' => ['one' => 'One', 'two' => 'Two', 'three' => 'Three'],
+        'default' => ['two'],
+    ]));
+
+    expect($field->value)->toBe(['two']);
+
+    $field->value = [];
+
+    expect($field->value)->toBe([])
+        ->and(isset($field->value))->toBeTrue()
+        ->and($field->value ?? ['two'])->toBe([]);
+});
+
+it('reads the effective value before and after Livewire hydration', function () {
+    $component = Livewire::test(ValuePropertyForm::class, ['handle' => 'value-property']);
+
+    $field = $component->instance()->fields->get('name');
+
+    expect($field->value)->toBe('Anonymous')
+        ->and(isset($field->value))->toBeTrue()
+        ->and($field->value ?? 'Fallback')->toBe('Anonymous');
+
+    $component
+        ->assertSnapshotSetStrict('fields.name.value', 'Anonymous')
+        ->assertSnapshotSetStrict('fields.name.properties.value', 'Blueprint metadata')
+        ->call('$refresh');
+
+    $field = $component->instance()->fields->get('name');
+
+    expect(isset($field->value))->toBeTrue()
+        ->and($field->value ?? 'Fallback')->toBe('Anonymous');
+
+    $field->value = 'Taylor';
+
+    expect($field->value())->toBe('Taylor')
+        ->and($field->properties()['value'])->toBe('Blueprint metadata');
 });
 
 it('can get the validation attributes', function () {
@@ -126,3 +223,20 @@ it('can get an array of the field', function () {
 
     expect($array)->toEqual($this->field->toArray());
 });
+
+final class ValuePropertyForm extends BaseForm
+{
+    #[Computed(true)]
+    public function form(): Form
+    {
+        return StatamicForm::make($this->handle)->formFields([
+            'fields' => [
+                ['handle' => 'name', 'field' => [
+                    'type' => 'short_answer',
+                    'default' => 'Anonymous',
+                    'value' => 'Blueprint metadata',
+                ]],
+            ],
+        ]);
+    }
+}

@@ -112,12 +112,17 @@ trait HandlesProperties
 
     public function __get(string $key): mixed
     {
-        return $this->get($key);
+        return $key === 'value' ? $this->value() : $this->get($key);
     }
 
     public function __set(string $key, mixed $value): void
     {
-        $this->set($key, $value);
+        $key === 'value' ? $this->value($value) : $this->set($key, $value);
+    }
+
+    public function __isset(string $key): bool
+    {
+        return $this->__get($key) !== null;
     }
 
     public function __call(string $property, array $arguments): mixed
