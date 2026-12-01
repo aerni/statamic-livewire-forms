@@ -99,6 +99,14 @@ it('checks magic configuration properties with isset and null coalescing', funct
         ->and($field->options ?? 'Fallback')->toBe([]);
 });
 
+it('returns a normalized list through value property access', function () {
+    $field = Checkboxes::make(new StatamicField('topics', ['type' => 'checkboxes']));
+
+    $field->value = [8 => 'type', 1 => 'layout'];
+
+    expect($field->value)->toBe(['type', 'layout']);
+});
+
 it('keeps an explicitly cleared checkbox selection', function () {
     $field = Checkboxes::make(new StatamicField('choices', [
         'type' => 'checkboxes',

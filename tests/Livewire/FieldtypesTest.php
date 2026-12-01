@@ -3,12 +3,15 @@
 use Aerni\LivewireForms\Fields;
 use Aerni\LivewireForms\Livewire\BaseForm;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Attributes\Computed;
 use Livewire\Livewire;
 use Statamic\Facades\Fieldset;
 use Statamic\Facades\Form as StatamicForm;
 use Statamic\Forms\DeleteTemporaryFiles;
+use Statamic\Forms\Form;
 
 beforeEach(function () {
     surveyForm();
@@ -74,6 +77,100 @@ it('renders every fieldtype', function () {
     ])
         ->and($rules)->toContain('date_format:H:i')
         ->and(collect($rules)->every(fn ($rule) => is_string($rule)))->toBeTrue();
+});
+
+it('starts checkboxes with an empty selection when the default is null', function () {
+    $form = new class extends BaseForm
+    {
+        public function mountedFields(Collection $fields): void
+        {
+            $fields->get('interests')->default(null);
+        }
+    };
+
+    $component = Livewire::test($form, ['handle' => 'survey']);
+
+    $component
+        ->assertSnapshotSetStrict('fields.interests.value', [])
+        ->set('submittableFields', $component->instance()->fields->map(fn () => true)->all())
+        ->set('fields.interests.value', ['design'])
+        ->assertSnapshotSetStrict('fields.interests.value', ['design'])
+        ->set('fields.interests.value', [])
+        ->assertSnapshotSetStrict('fields.interests.value', []);
+});
+
+it('uses an empty list for null defaults on list fields', function () {
+    $form = new class extends BaseForm
+    {
+        public function mountedFields(Collection $fields): void
+        {
+            $fields->get('topic')->multiple(true)->default(null);
+            $fields->get('resume')->default(null);
+            $fields->get('country')->multiple(false)->default(null);
+        }
+    };
+
+    Livewire::test($form, ['handle' => 'survey'])
+        ->assertSnapshotSetStrict('fields.topic.value', [])
+        ->assertSnapshotSetStrict('fields.resume.value', [])
+        ->assertSnapshotSetStrict('fields.priorities.value', ['speed', 'quality'])
+        ->assertSnapshotSetStrict('fields.country.value', null);
+});
+
+it('normalizes list values independently of their defaults', function () {
+    $form = new class extends BaseForm
+    {
+        public function mountedFields(Collection $fields): void
+        {
+            $fields->get('interests')
+                ->default(null)
+                ->value([9 => 'design', 2 => 'tech']);
+
+            $fields->get('topic')
+                ->default('support')
+                ->multiple(true)
+                ->value([9 => 'sales', 2 => 'support']);
+        }
+    };
+
+    Livewire::test($form, ['handle' => 'survey'])
+        ->assertSnapshotSetStrict('fields.interests.properties.default', null)
+        ->assertSnapshotSetStrict('fields.interests.value', ['design', 'tech'])
+        ->assertSnapshotSetStrict('fields.topic.properties.default', 'support')
+        ->assertSnapshotSetStrict('fields.topic.value', ['sales', 'support']);
+});
+
+it('normalizes a prefilled list inside a group', function () {
+    Livewire::test(ListValueForm::class, ['handle' => 'list-values'])
+        ->assertSnapshotSetStrict('fields.details.value', [
+            'services' => ['website', 'branding'],
+            'note' => 'Keep this key',
+        ]);
+});
+
+it('lets a scalar list value reach array validation', function () {
+    $component = Livewire::test(ListValueForm::class, ['handle' => 'list-values']);
+
+    $component
+        ->set('submittableFields', $component->instance()->fields->map(fn () => true)->all())
+        ->set('fields.topics.value', 'layout')
+        ->assertHasErrors(['fields.topics.value' => 'array']);
+});
+
+it('keeps ranking order when mounting, updating, and resetting', function () {
+    $component = Livewire::test(RankingValueForm::class, ['handle' => 'ranking-values']);
+
+    $component
+        ->assertSnapshotSetStrict('fields.priorities.value', ['quality', 0])
+        ->assertSnapshotSetStrict('fields.details.value.priorities', ['speed', 0])
+        ->set('submittableFields', $component->instance()->fields->map(fn () => true)->all())
+        ->set('fields.priorities.value', [6 => 0, 3 => 'quality'])
+        ->set('fields.details.value.priorities', [8 => 0, 1 => 'speed'])
+        ->assertSnapshotSetStrict('fields.priorities.value', [0, 'quality'])
+        ->assertSnapshotSetStrict('fields.details.value.priorities', [0, 'speed'])
+        ->call('resetForm')
+        ->assertSnapshotSetStrict('fields.priorities.value', ['quality', 0])
+        ->assertSnapshotSetStrict('fields.details.value.priorities', ['speed', 0]);
 });
 
 it('binds a currency field inside a group from the config', function () {
@@ -237,3 +334,69 @@ it('renders legacy fields imported from a fieldset', function () {
     StatamicForm::find('imported')?->delete();
     Fieldset::find('legacy_inputs')?->delete();
 });
+
+final class ListValueForm extends BaseForm
+{
+    #[Computed(true)]
+    public function form(): Form
+    {
+        return StatamicForm::make($this->handle)->formFields([
+            'fields' => [
+                ['handle' => 'topics', 'field' => [
+                    'type' => 'checkboxes',
+                    'validate' => ['array'],
+                    'options' => ['layout' => 'Layout'],
+                ]],
+                ['handle' => 'details', 'field' => [
+                    'type' => 'group',
+                    'fields' => [
+                        ['handle' => 'services', 'field' => [
+                            'type' => 'dropdown',
+                            'multiple' => true,
+                            'options' => ['branding' => 'Branding', 'website' => 'Website'],
+                        ]],
+                        ['handle' => 'note', 'field' => ['type' => 'text']],
+                    ],
+                ]],
+            ],
+        ]);
+    }
+
+    public function mountedFields(Collection $fields): void
+    {
+        $fields->get('details')->value([
+            'services' => [7 => 'website', 3 => 'branding'],
+            'note' => 'Keep this key',
+        ]);
+    }
+}
+
+final class RankingValueForm extends BaseForm
+{
+    #[Computed(true)]
+    public function form(): Form
+    {
+        $ranking = ['type' => 'ranking', 'options' => [0 => 'Cost', 'speed' => 'Speed', 'quality' => 'Quality']];
+
+        return StatamicForm::make($this->handle)->formFields([
+            'fields' => [
+                ['handle' => 'priorities', 'field' => $ranking],
+                ['handle' => 'details', 'field' => [
+                    'type' => 'group',
+                    'fields' => [
+                        ['handle' => 'priorities', 'field' => $ranking],
+                    ],
+                ]],
+            ],
+        ]);
+    }
+
+    public function mountedFields(Collection $fields): void
+    {
+        $fields->get('priorities')->default([9 => 'quality', 2 => 0]);
+
+        $fields->get('details')->default([
+            'priorities' => [7 => 'speed', 4 => 0],
+        ]);
+    }
+}

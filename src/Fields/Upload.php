@@ -2,6 +2,7 @@
 
 namespace Aerni\LivewireForms\Fields;
 
+use Aerni\LivewireForms\Fields\Concerns\NormalizesListValues;
 use Illuminate\Support\Str;
 use Statamic\Fieldtypes\Assets\DimensionsRule;
 use Statamic\Fieldtypes\Assets\ImageRule;
@@ -13,6 +14,8 @@ use Symfony\Component\Mime\MimeTypes;
 
 class Upload extends Field
 {
+    use NormalizesListValues;
+
     protected string $view = 'upload';
 
     protected function defaultProperty(mixed $default = null): array

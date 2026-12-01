@@ -35,7 +35,7 @@ abstract class Field implements Arrayable
     public function value(mixed $value = null): mixed
     {
         return $this->fluentlyGetOrSet('value')
-            ->getter(fn ($value) => $value ?? $this->default)
+            ->getter(fn ($value) => $this->normalizeValue($value ?? $this->default))
             ->args(func_get_args());
     }
 
@@ -67,5 +67,10 @@ abstract class Field implements Arrayable
             'properties' => $this->properties(),
             'value' => $this->value(),
         ];
+    }
+
+    protected function normalizeValue(mixed $value): mixed
+    {
+        return $value;
     }
 }

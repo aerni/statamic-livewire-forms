@@ -2,10 +2,12 @@
 
 namespace Aerni\LivewireForms\Fields;
 
+use Aerni\LivewireForms\Fields\Concerns\NormalizesListValues;
 use Aerni\LivewireForms\Fields\Properties\WithOptions;
 
 class Ranking extends Field
 {
+    use NormalizesListValues;
     use WithOptions;
 
     protected string $view = 'ranking';

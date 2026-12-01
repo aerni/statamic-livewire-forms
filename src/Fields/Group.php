@@ -67,6 +67,19 @@ class Group extends Field
         return $default ?? $this->childFields()->map(fn (Field $field) => $field->default)->toArray();
     }
 
+    protected function normalizeValue(mixed $value): mixed
+    {
+        if (! is_array($value) || $value === [] || ! Livewire::current()) {
+            return $value;
+        }
+
+        foreach ($this->childFields()->only(array_keys($value)) as $handle => $field) {
+            $value[$handle] = $field->normalizeValue($value[$handle]);
+        }
+
+        return $value;
+    }
+
     protected function rulesProperty(string|array|null $rules = null): array
     {
         if (! is_null($rules)) {

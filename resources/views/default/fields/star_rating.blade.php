@@ -6,7 +6,7 @@
 
 <div
     id="{{ $field->id }}"
-    x-data="{ value: @js((float) ($field->value ?? 0)), hover: null }"
+    x-data="{ value: @js((float) $field->value), hover: null }"
     x-on:mouseleave="hover = null"
     x-on:form-success.window="value = 0"
     class="flex items-center gap-x-1"
