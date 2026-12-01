@@ -1,47 +1,55 @@
 @once
     @script
         <script>
-            Alpine.data('ranking', (config) => ({
-                order: config.order,
-                options: config.options,
-                selected: null,
-                announcement: '',
+            Alpine.data('ranking', ({ key: fieldKey, options }) => ({
+                lastMove: null,
 
-                reorder(item, to) {
-                    const from = this.order.indexOf(item)
-
-                    if (from < 0 || to < 0 || to >= this.order.length || from === to) {
-                        return
-                    }
-
-                    this.selected = item
-                    this.order.splice(to, 0, this.order.splice(from, 1)[0])
-                    this.order = [...this.order]
-                    this.announcement = `${this.options[item] ?? item}, ${to + 1} of ${this.order.length}`
-                    this.$wire.set(config.key, this.order, false)
+                get order() {
+                    return this.$wire.$get(fieldKey) ?? []
                 },
 
-                onKeydown(event, item) {
-                    if (event.key === 'Escape') {
-                        this.selected = null
-                        event.currentTarget.blur()
-
-                        return
+                get announcement() {
+                    if (! this.lastMove) {
+                        return ''
                     }
 
-                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
-                        return
-                    }
+                    const { key, position } = this.lastMove
+                    const order = this.order
 
-                    event.preventDefault()
-                    this.reorder(item, this.order.indexOf(item) + (event.key === 'ArrowUp' ? -1 : 1))
+                    return order[position] === key ? `${this.optionLabel(key)}, ${position + 1} of ${order.length}` : ''
                 },
 
-                clearSelectedIfOutside(event) {
-                    const target = event.type === 'focusout' ? event.relatedTarget : event.target
+                optionLabel(key) {
+                    return options[key] ?? key
+                },
 
-                    if (target && ! this.$el.contains(target)) {
-                        this.selected = null
+                move(item, targetIndex, event) {
+                    const order = [...this.order]
+                    const currentIndex = order.findIndex((key) => key === item || String(key) === item)
+                    const itemExists = currentIndex !== -1
+                    const targetInBounds = targetIndex >= 0 && targetIndex < order.length
+
+                    if (!itemExists || !targetInBounds || targetIndex === currentIndex) {
+                        return
+                    }
+
+                    const [key] = order.splice(currentIndex, 1)
+                    order.splice(targetIndex, 0, key)
+                    this.$wire.$set(fieldKey, order, false)
+                    this.lastMove = { key, position: targetIndex }
+
+                    const activatedWithoutPointer = event?.detail === 0
+
+                    if (activatedWithoutPointer) {
+                        const button = event.currentTarget
+
+                        this.$nextTick(() => {
+                            const target = button.disabled
+                                ? button.parentElement.querySelector('button:not(:disabled)')
+                                : button
+
+                            target?.focus()
+                        })
                     }
                 },
             }))
@@ -49,7 +57,17 @@
     @endscript
 @endonce
 
-<fieldset>
+<fieldset
+    aria-labelledby="{{ $field->id }}-legend"
+    @if($errors->has($field->key))
+        aria-invalid="true"
+        aria-describedby="{{ $field->id }}-error {{ $field->id }}-ranking-keyboard"
+    @elseif($field->instructions)
+        aria-describedby="{{ $field->id }}-instructions {{ $field->id }}-ranking-keyboard"
+    @else
+        aria-describedby="{{ $field->id }}-ranking-keyboard"
+    @endif
+>
     <div class="flex flex-col gap-y-3">
         @formView('messages.legend')
 
@@ -58,53 +76,68 @@
         @endif
 
         <p id="{{ $field->id }}-ranking-keyboard" class="sr-only">
-            {{ __('Use the up and down arrow keys to change the order. Press Escape to stop.') }}
+            {{ __('Use the move up and move down buttons to change the order.') }}
         </p>
 
         <div
             wire:ignore
-            x-data="ranking(@js(['key' => $field->key, 'order' => array_values($field->value()), 'options' => $field->options]))"
-            x-on:focusout="clearSelectedIfOutside($event)"
-            x-on:mousedown.window="clearSelectedIfOutside($event)"
+            x-data="ranking(@js(['key' => $field->key, 'options' => $field->options]))"
         >
             <div class="sr-only" aria-live="polite" x-text="announcement"></div>
 
             <ol
                 id="{{ $field->id }}"
-                x-sort="reorder($item, $position)"
+                x-sort="move($item, $position)"
                 aria-labelledby="{{ $field->id }}-legend"
-                @if($errors->has($field->key))
-                    aria-invalid="true"
-                @endif
                 class="flex flex-col gap-y-2"
             >
                 <template x-for="(key, index) in order" :key="key">
                     <li
-                        x-sort:item="key"
-                        tabindex="0"
-                        @if($errors->has($field->key))
-                            aria-describedby="{{ $field->id }}-error {{ $field->id }}-ranking-keyboard"
-                        @elseif($field->instructions)
-                            aria-describedby="{{ $field->id }}-instructions {{ $field->id }}-ranking-keyboard"
-                        @else
-                            aria-describedby="{{ $field->id }}-ranking-keyboard"
-                        @endif
-                        x-effect="order; selected === key && $nextTick(() => $el.focus({ preventScroll: true }))"
-                        x-on:focus="selected = key"
-                        x-on:keydown="onKeydown($event, key)"
-                        x-bind:class="{ 'border-indigo-500': selected === key }"
-                        class="flex items-center justify-between px-3 py-2 bg-white border border-gray-300 rounded-md gap-x-3 cursor-grab active:cursor-grabbing focus:outline-none"
+                        x-sort:item="String(key)"
+                        class="flex items-center gap-x-3 px-3 py-2 bg-white border border-gray-300 rounded-md has-[:focus-visible]:bg-gray-50"
                     >
-                        <span class="text-sm font-medium text-gray-900">
-                            <span class="text-gray-400" x-text="`${index + 1}.`"></span>
-                            <span x-text="options[key] ?? key"></span>
-                        </span>
+                        <span
+                            class="flex items-center justify-center w-6 h-6 text-xs font-medium text-gray-500 bg-gray-100 rounded-full"
+                            x-text="index + 1"
+                        ></span>
 
-                        <span class="p-1 text-gray-400" aria-hidden="true">
-                            <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
-                                <path d="M7 4a1 1 0 100 2 1 1 0 000-2zM7 9a1 1 0 100 2 1 1 0 000-2zM7 14a1 1 0 100 2 1 1 0 000-2zM13 4a1 1 0 100 2 1 1 0 000-2zM13 9a1 1 0 100 2 1 1 0 000-2zM13 14a1 1 0 100 2 1 1 0 000-2z" />
-                            </svg>
-                        </span>
+                        <span class="flex-1 min-w-0 text-sm font-medium text-gray-900" x-text="optionLabel(key)"></span>
+
+                        <div class="flex items-center -mr-1.5">
+                            <button
+                                type="button"
+                                x-on:click="move(key, index - 1, $event)"
+                                x-bind:disabled="index === 0"
+                                x-bind:aria-label="@js(__('Move up').': ') + optionLabel(key)"
+                                class="p-2.5 text-gray-400 rounded enabled:hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
+                            >
+                                <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                    <path fill-rule="evenodd" d="M14.707 12.707a1 1 0 01-1.414 0L10 9.414l-3.293 3.293a1 1 0 01-1.414-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 010 1.414z" clip-rule="evenodd" />
+                                </svg>
+                            </button>
+
+                            <button
+                                type="button"
+                                x-on:click="move(key, index + 1, $event)"
+                                x-bind:disabled="index === order.length - 1"
+                                x-bind:aria-label="@js(__('Move down').': ') + optionLabel(key)"
+                                class="p-2.5 text-gray-400 rounded enabled:hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
+                            >
+                                <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                                </svg>
+                            </button>
+
+                            <span
+                                x-sort:handle
+                                class="p-2.5 text-gray-400 cursor-grab active:cursor-grabbing"
+                                aria-hidden="true"
+                            >
+                                <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M7 4a1 1 0 100 2 1 1 0 000-2zM7 9a1 1 0 100 2 1 1 0 000-2zM7 14a1 1 0 100 2 1 1 0 000-2zM13 4a1 1 0 100 2 1 1 0 000-2zM13 9a1 1 0 100 2 1 1 0 000-2zM13 14a1 1 0 100 2 1 1 0 000-2z" />
+                                </svg>
+                            </span>
+                        </div>
                     </li>
                 </template>
             </ol>
