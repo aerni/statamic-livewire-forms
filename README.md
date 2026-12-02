@@ -104,9 +104,9 @@ There are a number of helpful commands to help you create views, themes and comp
 
 The views of this addon are styled with [Tailwind CSS](https://tailwindcss.com/) and [@tailwindcss/forms](https://github.com/tailwindlabs/tailwindcss-forms). However, you are free to change the views however you please.
 
-### Run the setup command
+### Customize the form views (optional)
 
-Go ahead and run the `livewire-forms:setup` command in your console. It will guide you through creating your first [view](https://github.com/aerni/statamic-livewire-forms#views) and [theme](https://github.com/aerni/statamic-livewire-forms#themes). Optionally, you may also create a [component](https://github.com/aerni/statamic-livewire-forms#components) for complete control of your form.
+Forms can render with the bundled views. To customize them, run `livewire-forms:setup` to create a local [view](#views) and [theme](#themes). The command can also create a [component](#components) for your form.
 
 ```bash
 php please livewire-forms:setup
@@ -221,7 +221,7 @@ php please livewire-forms:theme
 
 ### Autoloading
 
-Themes are autoloaded by the handle of a form. In the example below, it will try to load the views of the `contact` theme. If the theme doesn't exist, it will fall back to the default theme defined in `config/livewire-forms.php`. If a single view of the selected theme doesn't exist, it will fall back to the default theme for that particular view.
+Themes are autoloaded by the handle of a form. In the example below, it will try to load the views of the `contact` theme. If the theme doesn't exist, it will fall back to the default theme defined in `config/livewire-forms.php`. Each view is looked up in the selected theme, the configured default theme, and then the package.
 
 ```blade
 {{ livewire:form handle="contact" }}

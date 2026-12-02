@@ -1,8 +1,10 @@
 <?php
 
+use Aerni\LivewireForms\Facades\ViewManager;
 use Aerni\LivewireForms\Livewire\BaseForm;
 use Aerni\LivewireForms\Livewire\DynamicForm;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\File;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Statamic\Events\FormSubmitted;
@@ -24,6 +26,56 @@ afterEach(function () {
 it('renders dynamic-form successfully', function () {
     Livewire::test(DynamicForm::class, ['handle' => 'contact'])
         ->assertStatus(200);
+});
+
+it('renders a form from the package without published views', function (string $defaultView) {
+    config([
+        'livewire-forms.view' => $defaultView,
+        'livewire-forms.view_path' => 'unpublished-forms',
+    ]);
+
+    surveyForm();
+
+    expect(File::isDirectory(ViewManager::absoluteViewPath()))->toBeFalse();
+
+    Livewire::test(DynamicForm::class, ['handle' => 'survey'])
+        ->assertSuccessful()
+        ->assertSeeHtml('wire:submit="submit"')
+        ->assertSeeHtml('wire:model.live.change="fields.name.value"')
+        ->assertSeeHtml("showField('address.street')")
+        ->assertSeeHtml('x-sort');
+})->with(['default', 'site-form']);
+
+it('prefers published form and theme views over package views', function () {
+    config([
+        'livewire-forms.view' => 'site-form',
+        'livewire-forms.view_path' => 'fallback-test-forms',
+        'livewire-forms.theme' => 'site',
+    ]);
+
+    surveyForm();
+
+    $path = ViewManager::absoluteViewPath();
+
+    try {
+        File::ensureDirectoryExists($path.'/site/fields');
+        File::ensureDirectoryExists($path.'/checkout/fields');
+
+        File::put($path.'/site-form.blade.php', '<form data-published-form>@formView("forms.basic")</form>');
+        File::put($path.'/site/fields/short_answer.blade.php', '<span>Site short answer</span>');
+        File::put($path.'/site/fields/currency.blade.php', '<span>Site currency</span>');
+        File::put($path.'/checkout/fields/short_answer.blade.php', '<span>Checkout short answer</span>');
+
+        Livewire::test(DynamicForm::class, ['handle' => 'survey', 'theme' => 'checkout'])
+            ->assertSuccessful()
+            ->assertSeeHtml('data-published-form>')
+            ->assertSee('Checkout short answer')
+            ->assertDontSee('Site short answer')
+            ->assertSee('Site currency')
+            ->assertSeeHtml('<textarea');
+    } finally {
+        File::deleteDirectory($path);
+    }
 });
 
 it('renders basic-form successfully', function () {
