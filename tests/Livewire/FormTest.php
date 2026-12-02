@@ -175,6 +175,7 @@ it('applies conditions to fields inside a group', function () {
             'street' => '',
             'location' => ['city' => 'Paris'],
         ])
+        ->assertSee("showField('address.location.city')", false)
         ->call('submit')
         ->assertHasNoErrors();
 

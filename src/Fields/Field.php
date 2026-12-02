@@ -46,9 +46,9 @@ abstract class Field implements Arrayable
         return $this;
     }
 
-    public function fieldPath(): string
+    public function path(): string
     {
-        return $this->properties['field_path'] ?? $this->handle;
+        return implode('.', $this->field->handlePath());
     }
 
     public function section(): ?string

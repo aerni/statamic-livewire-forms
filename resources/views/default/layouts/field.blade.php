@@ -1,5 +1,5 @@
 <div
-    x-show="showField('{{ $field->handle }}')"
+    x-show="showField('{{ $field->path() }}')"
     wire:key="{{ $field->id }}"
     class="flex flex-col gap-y-2 col-span-1
         {{ $field->width === 25 ? 'md:col-span-3' : '' }}

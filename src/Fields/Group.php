@@ -41,7 +41,6 @@ class Group extends Field
         return $model->properties([
             'key' => "{$this->key}.{$field->handle()}",
             'id' => "{$this->id}-{$field->handle()}",
-            'field_path' => "{$this->fieldPath()}.{$field->handle()}",
         ]);
     }
 
