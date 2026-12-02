@@ -11,12 +11,10 @@ trait WithView
     {
         $overrideView = "fields.{$view}";
         $configView = "fields.{$this->field->get('view')}";
-        $handleView = "fields.{$this->handle}";
 
         return match (true) {
             $this->viewExists($overrideView) => $overrideView, /* Load a view defined in the component. */
             $this->viewExists($configView) => $configView, /* Load a view defined in the config. */
-            $this->viewExists($handleView) => $handleView, /* Autoload the view by field handle. */
             isset($this->view) => "fields/{$this->view}", /* Fall back to the default field view. */
             default => null,
         };

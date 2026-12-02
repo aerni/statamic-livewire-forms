@@ -231,11 +231,9 @@ Themes are autoloaded by the handle of a form. In the example below, it will try
 
 ### Field Views
 
-By default, each field will load the view by its type. For example, a `subscription` field of `type: radio` will load the `radio.blade.php` view.
+The fieldtype determines the default view. For example, a Multiple Choice field uses `fields/multi_choice.blade.php` from the form's theme. Edit that template to customize all Multiple Choice fields in the theme.
 
-Sometimes you may want to load a different view for a given field, like a fancy radio button group for selecting a subscription. Field views are autoloaded by the field's handle. In this example, you can simply create a `subscription.blade.php` view under the theme's `fields` folder to autoload your custom view.
-
-You may manually override a field's view by adding `view: {the_name_of_the_view}` to the field's config in the blueprint.
+To use a custom view for a single field, create a template such as `fields/subscription_choices.blade.php`. Set `view: subscription_choices` in that field's form configuration, or call `$fields->get('subscription')->view('subscription_choices')` in your component's `mountedFields()` method.
 
 ## Components
 

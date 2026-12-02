@@ -79,6 +79,34 @@ it('renders every fieldtype', function () {
         ->and(collect($rules)->every(fn ($rule) => is_string($rule)))->toBeTrue();
 });
 
+it('resolves field views by type unless explicitly overridden', function () {
+    StatamicForm::make('survey')->formFields([
+        'fields' => [
+            ['handle' => 'ranking', 'field' => [
+                'type' => 'checkboxes',
+                'options' => ['speed' => 'Speed', 'quality' => 'Quality'],
+            ]],
+            ['handle' => 'notes', 'field' => ['type' => 'short_answer', 'view' => 'long_answer']],
+            ['handle' => 'details', 'field' => ['type' => 'short_answer', 'view' => 'long_answer']],
+        ],
+    ])->save();
+
+    $form = new class extends BaseForm
+    {
+        public function mountedFields(Collection $fields): void
+        {
+            $fields->get('details')->view('default');
+        }
+    };
+
+    $component = Livewire::test($form, ['handle' => 'survey']);
+    $fields = $component->instance()->fields;
+
+    expect($fields->get('ranking')->view)->toBe('fields/checkboxes')
+        ->and($fields->get('notes')->view)->toBe('fields.long_answer')
+        ->and($fields->get('details')->view)->toBe('fields.default');
+});
+
 it('starts checkboxes with an empty selection when the default is null', function () {
     $form = new class extends BaseForm
     {
