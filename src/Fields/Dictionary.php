@@ -18,6 +18,11 @@ class Dictionary extends Field
 
     protected string $view = 'dictionary';
 
+    protected function multipleProperty(): bool
+    {
+        return $this->field->get('max_items') !== 1;
+    }
+
     protected function optionsProperty(?array $options = null): array
     {
         $config = is_array($config = $this->field->get('dictionary')) ? $config : ['type' => $config];

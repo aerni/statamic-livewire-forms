@@ -1,5 +1,6 @@
 <?php
 
+use Aerni\LivewireForms\Exceptions\ReadOnlyPropertyException;
 use Aerni\LivewireForms\Fields;
 use Aerni\LivewireForms\Livewire\BaseForm;
 use Illuminate\Http\UploadedFile;
@@ -134,7 +135,7 @@ it('uses an empty list for null defaults on list fields', function () {
         {
             $fields->get('topic')->multiple(true)->default(null);
             $fields->get('resume')->default(null);
-            $fields->get('country')->multiple(false)->default(null);
+            $fields->get('country')->default(null);
         }
     };
 
@@ -143,6 +144,35 @@ it('uses an empty list for null defaults on list fields', function () {
         ->assertSnapshotSetStrict('fields.resume.value', [])
         ->assertSnapshotSetStrict('fields.priorities.value', ['speed', 'quality'])
         ->assertSnapshotSetStrict('fields.country.value', null);
+});
+
+it('uses Statamic Dictionary selection settings', function () {
+    $dictionary = ['type' => 'dictionary', 'dictionary' => 'countries', 'placeholder' => 'Choose a country'];
+
+    StatamicForm::make('survey')->formFields([
+        'fields' => [
+            ['handle' => 'country', 'field' => [...$dictionary, 'multiple' => false, 'max_items' => 2]],
+            ['handle' => 'origin', 'field' => [...$dictionary, 'multiple' => true, 'max_items' => 1]],
+            ['handle' => 'countries', 'field' => [...$dictionary, 'multiple' => true, 'max_items' => 2]],
+            ['handle' => 'destinations', 'field' => $dictionary],
+        ],
+    ])->save();
+
+    $component = Livewire::test(BaseForm::class, ['handle' => 'survey']);
+
+    expect(fn () => $component->instance()->fields->get('country')->multiple(true))
+        ->toThrow(ReadOnlyPropertyException::class);
+
+    $component
+        ->assertSnapshotSetStrict('fields.country.value', null)
+        ->assertSnapshotSetStrict('fields.origin.value', null)
+        ->assertSnapshotSetStrict('fields.countries.value', [])
+        ->assertSnapshotSetStrict('fields.destinations.value', [])
+        ->set('submittableFields', $component->instance()->fields->map(fn () => true)->all())
+        ->set('fields.countries.value', ['CHE', 'GBR'])
+        ->assertHasNoErrors()
+        ->set('fields.countries.value', ['CHE', 'GBR', 'USA'])
+        ->assertHasErrors(['fields.countries.value' => 'max']);
 });
 
 it('normalizes list values independently of their defaults', function () {
