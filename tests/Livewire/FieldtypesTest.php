@@ -33,7 +33,7 @@ it('renders every fieldtype', function () {
         ->assertSee('type="url"', false)
         ->assertSee('min="0"', false)
         ->assertSee('max="120"', false)
-        ->assertSee('placeholder="0.00"', false)
+        ->assertSee('inputmode="decimal"', false)
         ->assertSee('focus-within:border-indigo-500', false)
         ->assertSee('USD', false)
         ->assertSee('step="1"', false)
@@ -280,6 +280,7 @@ it('binds a currency field inside a group from the config', function () {
 
     expect($markup)->toContain('details-budget-currency')
         ->and($markup)->toContain('details-costs-budget-currency')
+        ->and($markup)->toContain('>€</div>')
         ->and(substr_count($markup, 'CHF'))->toBe(1)
         ->and(substr_count($markup, 'EUR'))->toBe(1);
 
@@ -303,6 +304,43 @@ it('omits a currency symbol that repeats the currency code', function () {
 
     StatamicForm::find('priced')->delete();
 });
+
+it('renders and validates the currency step', function (
+    string $currency,
+    string $step,
+    string $placeholder,
+    string $valid,
+    string $invalid,
+    array $config = [],
+) {
+    StatamicForm::make('survey')->formFields([
+        'fields' => [
+            ['handle' => 'budget', 'field' => ['type' => 'currency', 'currency' => $currency, ...$config]],
+        ],
+    ])->save();
+
+    $component = Livewire::test(BaseForm::class, ['handle' => 'survey']);
+
+    $component
+        ->assertSee('type="number"', false)
+        ->assertSee('step="'.$step.'"', false)
+        ->assertSee('placeholder="'.$placeholder.'"', false)
+        ->set('submittableFields', $component->instance()->fields->map(fn () => true)->all())
+        ->set('fields.budget.value', $valid)
+        ->assertHasNoErrors()
+        ->set('fields.budget.value', $invalid)
+        ->assertHasErrors(['fields.budget.value' => 'decimal'])
+        ->call('submit')
+        ->assertHasErrors(['fields.budget.value' => 'decimal'])
+        ->assertSee('decimal places');
+})->with([
+    ['JPY', '1', '0', '12', '12.0'],
+    ['EUR', '0.01', '0.00', '12.34', '12.345'],
+    ['EUR', '0.01', '0.00', '0.00', '0.000'],
+    ['KWD', '0.001', '0.000', '12.345', '12.3456'],
+    ['JPY', '1', '0', '12', '12.1', ['step' => 'any']],
+    ['EUR', '0.01', '0.00', '12.34', '12.345', ['step' => 0.1, 'placeholder' => 'Enter an amount']],
+]);
 
 it('persists a submission with every fieldtype', function () {
     filledSurveyForm([

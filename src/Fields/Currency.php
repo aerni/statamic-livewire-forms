@@ -3,53 +3,41 @@
 namespace Aerni\LivewireForms\Fields;
 
 use Aerni\LivewireForms\Fields\Properties\WithAutocomplete;
-use Aerni\LivewireForms\Fields\Properties\WithPlaceholder;
+use Statamic\Facades\Dictionary;
 
 class Currency extends Field
 {
     use WithAutocomplete;
-    use WithPlaceholder;
 
     protected string $view = 'currency';
 
-    protected function inputTypeProperty(): string
+    protected function decimalPlacesProperty(): int
     {
-        return 'number';
+        return Dictionary::find('currencies')->get($this->currency_code)->extra()['decimals'];
     }
 
-    protected function stepProperty(): mixed
+    protected function stepProperty(): float
     {
-        return $this->field->get('step', 'any');
+        return 1 / (10 ** $this->decimal_places);
     }
 
-    protected function currencyProperty(): ?string
+    protected function inputModeProperty(): string
     {
-        return $this->currencyCode($this->field->formField()?->config()['currency'] ?? null);
+        return $this->decimal_places === 0 ? 'numeric' : 'decimal';
     }
 
-    protected function currencyCode(mixed $currency): ?string
+    protected function placeholderProperty(): string
     {
-        if (is_array($currency)) {
-            $currency = $currency[0] ?? null;
-        }
-
-        return filled($currency) ? (string) $currency : null;
+        return number_format(0, $this->decimal_places, '.', '');
     }
 
-    protected function currencyPlaceholderProperty(): string
+    protected function rulesProperty(string|array|null $rules = null): array
     {
-        if (filled($this->placeholder)) {
-            return $this->placeholder;
-        }
+        $rules = parent::rulesProperty($rules);
+        $decimals = $this->decimal_places;
 
-        $step = $this->step;
-        $decimals = 2;
+        $rules[$this->key][] = $decimals === 0 ? 'decimal:0' : "decimal:0,{$decimals}";
 
-        if (is_numeric($step) && (float) $step > 0) {
-            $normalized = rtrim(rtrim(number_format((float) $step, 10, '.', ''), '0'), '.');
-            $decimals = str_contains($normalized, '.') ? strlen(substr(strrchr($normalized, '.'), 1)) : 0;
-        }
-
-        return number_format(0, $decimals, '.', '');
+        return $rules;
     }
 }
