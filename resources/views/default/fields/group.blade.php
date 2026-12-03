@@ -6,7 +6,7 @@
             @formView('messages.instructions')
         @endif
 
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-12">
+        <div class="grid grid-cols-1 gap-4 rounded-lg border border-gray-200 bg-white p-4 md:grid-cols-12">
             @foreach($field->fields() as $groupField)
                 <div
                     x-show="showField('{{ $groupField->path() }}')"
