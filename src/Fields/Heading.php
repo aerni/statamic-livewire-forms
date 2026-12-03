@@ -2,7 +2,7 @@
 
 namespace Aerni\LivewireForms\Fields;
 
-class FormHeading extends Field
+class Heading extends Field
 {
     protected string $view = 'heading';
 }

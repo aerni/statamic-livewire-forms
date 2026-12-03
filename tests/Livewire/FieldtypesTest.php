@@ -72,9 +72,9 @@ it('renders every fieldtype', function () {
         'email' => Fields\Email::class,
         'phone' => Fields\Phone::class,
         'website' => Fields\Website::class,
-        'intro' => Fields\FormHeading::class,
-        'terms' => Fields\Html::class,
-        'notice' => Fields\Info::class,
+        'intro' => Fields\Heading::class,
+        'terms' => Fields\Paragraph::class,
+        'notice' => Fields\Banner::class,
         'gap' => Fields\Spacer::class,
     ])
         ->and($rules)->toContain('date_format:H:i')

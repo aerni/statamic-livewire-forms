@@ -4,7 +4,7 @@ namespace Aerni\LivewireForms\Fields;
 
 use Statamic\Facades\Icon;
 
-class Info extends Field
+class Banner extends Field
 {
     protected string $view = 'banner';
 

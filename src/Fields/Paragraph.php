@@ -2,7 +2,7 @@
 
 namespace Aerni\LivewireForms\Fields;
 
-class Html extends Field
+class Paragraph extends Field
 {
     protected string $view = 'paragraph';
 }
