@@ -11,6 +11,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Livewire;
 use Statamic\Facades\Fieldset;
 use Statamic\Facades\Form as StatamicForm;
+use Statamic\Facades\YAML;
 use Statamic\Forms\DeleteTemporaryFiles;
 use Statamic\Forms\Form;
 
@@ -213,6 +214,71 @@ it('lets a scalar list value reach array validation', function () {
         ->set('submittableFields', $component->instance()->fields->map(fn () => true)->all())
         ->set('fields.topics.value', 'layout')
         ->assertHasErrors(['fields.topics.value' => 'array']);
+});
+
+it('describes image choices with help text and validation errors', function () {
+    $options = [['key' => 'light', 'label' => 'Light'], ['key' => 'dark', 'label' => 'Dark']];
+
+    StatamicForm::make('survey')->formFields([
+        'fields' => [
+            ['handle' => 'required_single', 'field' => [
+                'type' => 'image_choice',
+                'required' => true,
+                'options' => $options,
+                'instructions' => 'Pick your preferred theme.',
+                'instructions_position' => 'below',
+            ]],
+            ['handle' => 'required_multiple', 'field' => ['type' => 'image_choice', 'multiple' => true, 'validate' => ['required'], 'options' => $options]],
+        ],
+    ])->save();
+
+    $component = Livewire::test(BaseForm::class, ['handle' => 'survey']);
+    $fields = $component->instance()->fields;
+    $singleId = $fields->get('required_single')->id;
+    $multipleId = $fields->get('required_multiple')->id;
+
+    $component
+        ->assertSeeText('Pick your preferred theme.')
+        ->assertSeeHtml('id="'.$singleId.'-instructions"')
+        ->assertSeeHtml('aria-describedby="'.$singleId.'-instructions"')
+        ->assertDontSeeHtml('aria-describedby="'.$multipleId.'-instructions"')
+        ->assertDontSeeHtml('-choice-hint')
+        ->set('submittableFields', $fields->map(fn () => true)->all())
+        ->set('fields.required_single.value', 'light')
+        ->assertHasNoErrors()
+        ->set('fields.required_single.value', '')
+        ->assertHasErrors(['fields.required_single.value' => 'required'])
+        ->assertSeeHtml('id="'.$singleId.'-error"')
+        ->assertSeeHtml('aria-describedby="'.$singleId.'-error"')
+        ->assertDontSeeHtml('aria-describedby="'.$singleId.'-instructions"');
+});
+
+it('keeps a cleared optional image choice empty until the form is reset', function () {
+    StatamicForm::make('survey')->formFields([
+        'fields' => [
+            ['handle' => 'style', 'field' => [
+                'type' => 'image_choice',
+                'default' => 'light',
+                'options' => [['key' => 'light', 'label' => 'Light'], ['key' => 'dark', 'label' => 'Dark']],
+            ]],
+        ],
+    ])->save();
+
+    Livewire::test(BaseForm::class, ['handle' => 'survey'])
+        ->assertSnapshotSetStrict('fields.style.value', 'light')
+        ->set('submittableFields', ['style' => true, 'honeypot' => true])
+        ->set('fields.style.value', '')
+        ->assertSnapshotSetStrict('fields.style.value', '')
+        ->call('$refresh')
+        ->assertSnapshotSetStrict('fields.style.value', '')
+        ->call('submit')
+        ->assertHasNoErrors()
+        ->assertSnapshotSetStrict('fields.style.value', 'light');
+
+    $submission = StatamicForm::find('survey')->submissions()->first();
+
+    expect($submission->get('style'))->toBe('')
+        ->and(YAML::file($submission->path()))->not->toHaveKey('style');
 });
 
 it('keeps ranking order when mounting, updating, and resetting', function () {
