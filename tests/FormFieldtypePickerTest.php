@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Validator;
 use Livewire\Livewire;
 use Statamic\Facades\Form as StatamicForm;
 use Statamic\Forms\Fields\FormField;
+use Statamic\Forms\Fields\FormFieldTransformer;
 use Statamic\Http\Controllers\CP\Forms\FormBuilderController;
 
 it('describes captcha and hidden in the field picker', function () {
@@ -29,7 +30,7 @@ it('describes captcha and hidden in the field picker', function () {
         ->and($captcha->first()->toArray()['icon'])->toBe('security-lock')
         ->and($hidden)->toHaveCount(1)
         ->and($hidden->first()->toArray()['title'])->toBe('Hidden')
-        ->and($hidden->first()->toArray()['description'])->toBe('Stores a value without showing it, such as the user\'s locale.')
+        ->and($hidden->first()->toArray()['description'])->toBe('Submits a value without showing it, such as where a signup came from.')
         ->and($hidden->first()->toArray()['icon'])->toBe('fieldtype-hidden');
 
     $preview = $builder->fieldtypePreview($captcha->first());
@@ -41,6 +42,27 @@ it('describes captcha and hidden in the field picker', function () {
         ->and($example['config']['component'])->toBe('toggle')
         ->and($example['config']['inline_label'])->toBe($preview['config']['inline_label'])
         ->and($example['value'])->toBeNull();
+});
+
+it('previews the Hidden value in the picker and builder', function () {
+    $hidden = FormFieldtypeRepository::find('hidden');
+    $builder = invade(app(FormBuilderController::class));
+    $example = $builder->fieldtypeExample($hidden);
+
+    $field = ['handle' => 'source', 'field' => ['type' => 'hidden', 'default' => 'homepage']];
+    $builderField = FormFieldTransformer::toVue($field);
+    $preview = $builderField['preview'];
+
+    expect($hidden->configFields()->get('default')->get('display'))->toBe('Default Value')
+        ->and($example['config']['type'])->toBe('text')
+        ->and($example['config']['component'])->toBe('text')
+        ->and($example['config']['display'])->toBe('Source')
+        ->and($example['config']['prepend'] ?? null)->toBeNull()
+        ->and($example['value'])->toBe('newsletter')
+        ->and($preview['config']['type'])->toBe('text')
+        ->and($preview['config']['component'])->toBe('text')
+        ->and($preview['value'])->toBe('homepage')
+        ->and(FormFieldTransformer::fromVue($builderField))->toBe($field);
 });
 
 it('keeps captcha and hidden as their original field types', function () {

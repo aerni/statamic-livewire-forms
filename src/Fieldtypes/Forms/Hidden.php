@@ -2,6 +2,7 @@
 
 namespace Aerni\LivewireForms\Fieldtypes\Forms;
 
+use Statamic\Fields\Field;
 use Statamic\Forms\Fields\FormFieldtype;
 use Statamic\Support\Arr;
 
@@ -11,7 +12,7 @@ class Hidden extends FormFieldtype
 {
     protected static $fieldtype = 'hidden';
 
-    protected $description = 'Stores a value without showing it, such as the user\'s locale.';
+    protected $description = 'Submits a value without showing it, such as where a signup came from.';
 
     protected $icon = 'fieldtype-hidden';
 
@@ -21,10 +22,29 @@ class Hidden extends FormFieldtype
             'instructions' => ['type' => 'hidden'],
             'default' => [
                 'display' => __('Default Value'),
-                'instructions' => __('statamic::messages.fields_default_instructions'),
                 'type' => 'text',
             ],
         ];
+    }
+
+    public function example(): ?array
+    {
+        return [
+            'config' => ['display' => __('Source')],
+            'value' => 'newsletter',
+        ];
+    }
+
+    public function toField(): Field
+    {
+        $field = parent::toField();
+
+        return $field->setConfig([
+            ...$field->config(),
+            'type' => 'text',
+            'input_type' => 'text',
+            'placeholder' => __('None'),
+        ]);
     }
 
     public function toFieldArray(): array
