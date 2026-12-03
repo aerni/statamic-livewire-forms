@@ -13,22 +13,15 @@ class TimePicker extends Field
         return 'time';
     }
 
-    protected function stepProperty(): ?int
-    {
-        return $this->field->get('seconds_enabled') ? 1 : null;
-    }
-
     /**
      * Statamic's TimeFieldtype rule object can't be serialized by Livewire,
      * which is why we swap it out for the equivalent string-based rule.
      */
     protected function rulesProperty(string|array|null $rules = null): array
     {
-        $format = $this->field->get('seconds_enabled') ? 'H:i:s' : 'H:i';
-
         return collect(parent::rulesProperty($rules))
             ->map(fn ($rules) => collect($rules)
-                ->map(fn ($rule) => $rule instanceof TimeFieldtype ? "date_format:{$format}" : $rule)
+                ->map(fn ($rule) => $rule instanceof TimeFieldtype ? 'date_format:H:i' : $rule)
                 ->all())
             ->all();
     }

@@ -51,7 +51,7 @@ function surveyForm(): void
             ['handle' => 'newsletter', 'field' => ['type' => 'toggle']],
             ['handle' => 'recommend', 'field' => ['type' => 'yes_no']],
             ['handle' => 'birthday', 'field' => ['type' => 'date_picker']],
-            ['handle' => 'alarm', 'field' => ['type' => 'time_picker', 'seconds_enabled' => true]],
+            ['handle' => 'alarm', 'field' => ['type' => 'time_picker']],
             ['handle' => 'age', 'field' => ['type' => 'number', 'min' => 0, 'max' => 120]],
             ['handle' => 'price', 'field' => ['type' => 'currency', 'currency' => 'USD']],
             ['handle' => 'country', 'field' => ['type' => 'dictionary', 'dictionary' => 'countries', 'max_items' => 1]],

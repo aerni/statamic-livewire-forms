@@ -8,6 +8,6 @@ class DatePicker extends Field
 
     protected function inputTypeProperty(): string
     {
-        return $this->field->get('time_enabled') ? 'datetime-local' : 'date';
+        return 'date';
     }
 }

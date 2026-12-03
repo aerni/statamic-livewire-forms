@@ -33,12 +33,14 @@ it('renders every fieldtype', function () {
         ->assertSee('type="email"', false)
         ->assertSee('type="tel"', false)
         ->assertSee('type="url"', false)
+        ->assertSee('type="date"', false)
+        ->assertSee('type="time"', false)
         ->assertSee('min="0"', false)
         ->assertSee('max="120"', false)
         ->assertSee('inputmode="decimal"', false)
         ->assertSee('focus-within:border-indigo-500', false)
         ->assertSee('USD', false)
-        ->assertSee('step="1"', false)
+        ->assertDontSeeHtml('step="1"')
         ->assertSee('<strong>read</strong>', false)
         ->assertSee('bg-yellow-50', false)
         ->assertSee('x-sort', false)
@@ -475,7 +477,7 @@ it('persists a submission with every fieldtype', function () {
         'newsletter' => true,
         'recommend' => 'yes',
         'birthday' => '1990-04-24',
-        'alarm' => '07:30:00',
+        'alarm' => '07:30',
         'age' => 32,
         'price' => 19.99,
         'country' => 'GBR',
@@ -503,7 +505,7 @@ it('persists a submission with every fieldtype', function () {
         ->and($submission->get('newsletter'))->toBeTrue()
         ->and($submission->get('recommend'))->toBe('yes')
         ->and($submission->get('birthday'))->toBe('1990-04-24')
-        ->and($submission->get('alarm'))->toBe('07:30:00')
+        ->and($submission->get('alarm'))->toBe('07:30')
         ->and($submission->get('age'))->toBe(32)
         ->and($submission->get('price'))->toBe(19.99)
         ->and($submission->get('country'))->toBe('GBR')
