@@ -1,5 +1,5 @@
-<div class="flex flex-col gap-y-1">
-    <h2 id="{{ $field->id }}" class="text-lg font-semibold text-gray-900">
+<div id="{{ $field->id }}" class="flex flex-col gap-y-1">
+    <h2 class="text-lg font-semibold text-gray-900">
         {{ $field->display }}
     </h2>
 

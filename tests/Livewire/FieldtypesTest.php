@@ -216,6 +216,34 @@ it('lets a scalar list value reach array validation', function () {
         ->assertHasErrors(['fields.topics.value' => 'array']);
 });
 
+it('renders heading subheadings and paragraphs as plain text', function () {
+    StatamicForm::make('survey')->formFields([
+        'fields' => [
+            ['handle' => 'intro', 'field' => [
+                'type' => 'heading',
+                'display' => 'Before you start',
+                'subheading' => 'This takes <em>five minutes</em>.',
+            ]],
+            ['handle' => 'copy', 'field' => [
+                'type' => 'paragraph',
+                'display' => 'Internal paragraph label',
+                'text' => 'Read the <a href="/details">details</a>.',
+            ]],
+        ],
+    ])->save();
+
+    $component = Livewire::test(BaseForm::class, ['handle' => 'survey']);
+    $fields = $component->instance()->fields;
+
+    $component
+        ->assertSeeHtml('<div id="'.$fields->get('intro')->id.'"')
+        ->assertSeeHtml('<div id="'.$fields->get('copy')->id.'"')
+        ->assertSeeText('Before you start')
+        ->assertSeeHtml('This takes &lt;em&gt;five minutes&lt;/em&gt;.')
+        ->assertSeeHtml('Read the &lt;a href=&quot;/details&quot;&gt;details&lt;/a&gt;.')
+        ->assertDontSeeText('Internal paragraph label');
+});
+
 it('describes image choices with help text and validation errors', function () {
     $options = [['key' => 'light', 'label' => 'Light'], ['key' => 'dark', 'label' => 'Dark']];
 
