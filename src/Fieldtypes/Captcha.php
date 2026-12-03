@@ -8,6 +8,8 @@ class Captcha extends Fieldtype
 {
     protected $selectable = false;
 
+    protected $component = 'toggle';
+
     protected $rules = ['required', 'captcha'];
 
     public function process($data)

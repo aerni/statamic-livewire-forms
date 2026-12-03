@@ -14,20 +14,11 @@ use Illuminate\Support\Facades\Validator;
 use Livewire\Livewire;
 use Statamic\Facades\Form as StatamicForm;
 use Statamic\Forms\Fields\FormField;
-use Statamic\Http\Controllers\CP\Forms\ManagesFormFields;
+use Statamic\Http\Controllers\CP\Forms\FormBuilderController;
 
 it('describes captcha and hidden in the field picker', function () {
-    $picker = new class
-    {
-        use ManagesFormFields;
-
-        public function types()
-        {
-            return invade($this)->fieldtypes();
-        }
-    };
-
-    $types = $picker->types();
+    $builder = invade(app(FormBuilderController::class));
+    $types = $builder->fieldtypes();
 
     $captcha = $types->filter(fn ($fieldtype) => $fieldtype->toArray()['handle'] === 'captcha');
     $hidden = $types->filter(fn ($fieldtype) => $fieldtype->toArray()['handle'] === 'hidden');
@@ -40,6 +31,16 @@ it('describes captcha and hidden in the field picker', function () {
         ->and($hidden->first()->toArray()['title'])->toBe('Hidden')
         ->and($hidden->first()->toArray()['description'])->toBe('Stores a value without showing it, such as the user\'s locale.')
         ->and($hidden->first()->toArray()['icon'])->toBe('fieldtype-hidden');
+
+    $preview = $builder->fieldtypePreview($captcha->first());
+    $example = $builder->fieldtypeExample($captcha->first());
+
+    expect($preview['config']['component'])->toBe('toggle')
+        ->and($preview['config']['inline_label'])->toBe("I'm not a robot")
+        ->and($preview['value'])->toBeNull()
+        ->and($example['config']['component'])->toBe('toggle')
+        ->and($example['config']['inline_label'])->toBe($preview['config']['inline_label'])
+        ->and($example['value'])->toBeNull();
 });
 
 it('keeps captcha and hidden as their original field types', function () {
