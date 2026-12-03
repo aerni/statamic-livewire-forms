@@ -41,6 +41,7 @@ it('renders a form from the package without published views', function (string $
     Livewire::test(DynamicForm::class, ['handle' => 'survey'])
         ->assertSuccessful()
         ->assertSeeHtml('wire:submit="submit"')
+        ->assertSeeHtml('novalidate')
         ->assertSeeHtml('wire:model.live.change="fields.name.value"')
         ->assertSeeHtml("showField('address.street')")
         ->assertSeeHtml('x-sort');
