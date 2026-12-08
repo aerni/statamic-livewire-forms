@@ -77,6 +77,8 @@ it('renders and validates a Forms Pro wizard even when the saved type is basic',
     $component = $wizard->instance();
 
     expect($component->steps->get(1)->sections()->first())->toBe($component->sections->first());
+    expect($wizard->html())->toMatch('/aria-current="step"[^>]*>\s*Contact details\s*<\/button>/')
+        ->and(substr_count($wizard->html(), 'aria-current="step"'))->toBe(1);
 
     $wizard->assertSet('type', 'wizard')
         ->assertSet('formHasMultiplePages', true)
@@ -108,8 +110,11 @@ it('renders and validates a Forms Pro wizard even when the saved type is basic',
         ->assertSeeHtml("showField('message')")
         ->assertSee('Finish registration')
         ->assertDontSee('Use your full name.')
-        ->assertDontSeeHtml('wire:click="nextStep"')
-        ->call('previousStep')
+        ->assertDontSeeHtml('wire:click="nextStep"');
+
+    expect($wizard->html())->toMatch('/aria-current="step"[^>]*>\s*Your message\s*<\/button>/');
+
+    $wizard->call('previousStep')
         ->assertSet('currentStep', 1)
         ->assertSee('Use your full name.')
         ->assertDontSeeHtml("showField('message')")

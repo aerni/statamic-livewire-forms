@@ -11,6 +11,9 @@
 
             <button
                 type="button"
+                @if($step->isCurrent())
+                    aria-current="step"
+                @endif
                 class="
                     inline-flex transition-all focus:outline-none focus:rounded focus:ring-2 focus:ring-indigo-500
                     @if($step->hasErrors())
