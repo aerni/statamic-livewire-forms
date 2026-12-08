@@ -3,16 +3,23 @@
 namespace Aerni\LivewireForms\Livewire\Concerns;
 
 use Aerni\LivewireForms\Fields\Upload;
+use Aerni\LivewireForms\Form\SubmissionForm;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Statamic\Contracts\Forms\Submission;
 use Statamic\Events\FormSubmitted;
+use Statamic\Forms\Form;
 use Statamic\Forms\SubmitForm;
 
 trait HandlesSubmission
 {
     protected ?Submission $submission = null;
+
+    protected function submissionForm(): Form
+    {
+        return new SubmissionForm($this->form, $this->fieldsInSubmissionScope()->keys()->all());
+    }
 
     protected function handleFormEvents(SubmitForm $action): void
     {

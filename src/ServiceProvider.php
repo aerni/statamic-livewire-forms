@@ -36,6 +36,7 @@ use Statamic\Forms\Fieldtypes\Upload;
 use Statamic\Forms\Fieldtypes\Website;
 use Statamic\Forms\Fieldtypes\YesNo;
 use Statamic\Providers\AddonServiceProvider;
+use Statamic\Statamic;
 
 class ServiceProvider extends AddonServiceProvider
 {
@@ -128,7 +129,7 @@ class ServiceProvider extends AddonServiceProvider
 
     protected function bootFormConfigFields(): self
     {
-        Form::appendConfigFields('*', __('Livewire Forms'), [
+        $fields = [
             'type' => [
                 'type' => 'button_group',
                 'display' => __('Type'),
@@ -160,7 +161,13 @@ class ServiceProvider extends AddonServiceProvider
                 'display' => __('Redirect URL'),
                 'instructions' => __('The users will be redirected to this URL after the form was submitted.'),
             ],
-        ]);
+        ];
+
+        if (Statamic::formsProInstalled()) {
+            unset($fields['type']);
+        }
+
+        Form::appendConfigFields('*', __('Livewire Forms'), $fields);
 
         return $this;
     }

@@ -1,7 +1,7 @@
 <ol class="flex flex-wrap items-center w-full text-sm font-medium gap-y-1.5 gap-x-3">
     @foreach($this->steps as $step)
         <li
-            x-show="showStep('{{ $step->handle() }}')"
+            x-show="showStep({{ $step->number() }})"
             wire:key="{{ $step->id() }}-navigation"
             class="flex items-center whitespace-nowrap gap-x-3"
         >

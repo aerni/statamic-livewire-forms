@@ -2,6 +2,7 @@
 
 namespace Aerni\LivewireForms\Livewire\Concerns;
 
+use Aerni\LivewireForms\Form\Step;
 use Illuminate\Support\Collection;
 
 trait HandlesValues
@@ -10,11 +11,36 @@ trait HandlesValues
 
     public array $submittableFields = [];
 
+    /**
+     * Include all fields for a basic form. For a wizard, include active steps,
+     * steps containing only permanently hidden fields, and the honeypot.
+     */
+    protected function fieldsInSubmissionScope(): Collection
+    {
+        if (! $this->isWizardForm()) {
+            return $this->fields;
+        }
+
+        $fieldHandles = $this->steps
+            ->filter(fn (Step $step) => ! $step->isInvisible() || $step->fields()->isEmpty())
+            ->flatMap->sections()
+            ->flatMap->fields
+            ->push($this->honeypot->handle)
+            ->all();
+
+        return $this->fields->only($fieldHandles);
+    }
+
     protected function submittableValues(): Collection
     {
-        return $this->fields
-            ->filter(fn ($field) => $this->submittableFields[$field->handle])
-            ->map(fn ($field) => $this->submittableValue($field->value(), $this->submittableFields[$field->handle]));
+        return $this->submittableFieldValues($this->fieldsInSubmissionScope());
+    }
+
+    protected function submittableFieldValues(Collection $fields): Collection
+    {
+        return $fields
+            ->filter(fn ($field, $handle) => $this->submittableFields[$handle])
+            ->map(fn ($field, $handle) => $this->submittableValue($field->value(), $this->submittableFields[$handle]));
     }
 
     protected function submittableValue(mixed $value, mixed $submittable): mixed

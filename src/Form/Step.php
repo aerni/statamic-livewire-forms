@@ -5,27 +5,43 @@ namespace Aerni\LivewireForms\Form;
 use Aerni\LivewireForms\Enums\StepStatus;
 use Aerni\LivewireForms\Fields\Field;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Statamic\Fields\Tab;
 
 class Step
 {
+    public StepStatus $status = StepStatus::Next;
+
     public function __construct(
-        public StepStatus $status,
         protected int $number,
-        protected array $fields,
+        protected Collection $sections,
         protected ?string $display,
         protected ?string $instructions,
     ) {}
 
+    public static function fromPage(Tab $page, int $number, Collection $sections): self
+    {
+        return new self(
+            number: $number,
+            sections: $sections,
+            display: $page->display(),
+            instructions: $page->instructions(),
+        );
+    }
+
+    public static function fromSection(Section $section): self
+    {
+        return new self(
+            number: $section->number(),
+            sections: collect([$section]),
+            display: $section->display,
+            instructions: null,
+        );
+    }
+
     public function number(): int
     {
         return $this->number;
-    }
-
-    public function handle(): string
-    {
-        return Str::snake($this->display ?? $this->number);
     }
 
     public function id(): string
@@ -45,9 +61,14 @@ class Step
 
     public function fields(): Collection
     {
-        return Livewire::current()->fields
-            ->intersectByKeys(array_flip($this->fields))
-            ->filter(fn ($field) => $field->type !== 'hidden' && ! $field->hidden);
+        return $this->sections
+            ->map(fn (Section $section) => $section->fields())
+            ->collapseWithKeys();
+    }
+
+    public function sections(): Collection
+    {
+        return $this->sections;
     }
 
     public function isPrevious(): bool
@@ -93,6 +114,10 @@ class Step
         $rules = $this->fields()
             ->mapWithKeys(fn (Field $field) => $field->rules())
             ->toArray();
+
+        if (empty($rules)) {
+            return;
+        }
 
         Livewire::current()->validate($rules);
 

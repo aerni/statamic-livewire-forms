@@ -223,7 +223,7 @@ it('caches a property when getting its value', function () {
 it('can get an array of the field', function () {
     $array = [
         'handle' => invade($this->field)->field->handle(),
-        'section' => $this->field->section(),
+        'sectionNumber' => 1,
         'config' => invade($this->field)->field->config(),
         'properties' => $this->field->properties(),
         'value' => $this->field->value(),

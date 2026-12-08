@@ -7,6 +7,8 @@ Alpine.data('form', () => ({
     processForm() {
         this.fields = this.processFields(this.$wire.fields)
         this.sections = this.processSections(this.fields)
+
+        this.syncSectionStepVisibility()
     },
 
     processFields(fields) {
@@ -18,10 +20,10 @@ Alpine.data('form', () => ({
 
         this.$wire.submittableFields = Object.fromEntries(entries.map(([handle, field]) => [handle, this.processField({
             conditions: field.properties.conditions,
-            hidden: field.properties.hidden,
+            hidden: field.properties.hidden || field.properties.type === 'hidden',
             always_save: field.properties.always_save,
             fields: field.properties.fields,
-            section: field.section,
+            sectionNumber: field.sectionNumber,
         }, handle, values, processed)]))
 
         return processed
@@ -34,7 +36,7 @@ Alpine.data('form', () => ({
         processed[path] = {
             visible: passesConditions && !field.hidden,
             submittable,
-            section: field.section ?? null,
+            sectionNumber: field.sectionNumber ?? null,
         }
 
         if (!field.fields) {
@@ -50,39 +52,39 @@ Alpine.data('form', () => ({
     },
 
     processSections(fields) {
-        const visibleFieldsBySection = Object.entries(fields).reduce((sections, [key, field]) => {
-            if (field.section) {
-                sections[field.section] = sections[field.section] || []
-                sections[field.section].push(field.visible)
+        return Object.values(fields).reduce((sections, { sectionNumber, visible }) => {
+            if (sectionNumber !== null) {
+                sections[sectionNumber] = Boolean(sections[sectionNumber] || visible)
             }
 
             return sections
         }, {})
+    },
 
-        const sectionVisibility = Object.fromEntries(
-            Object.entries(visibleFieldsBySection).map(([section, visibilities]) => [
-                section,
-                visibilities.some(Boolean),
-            ])
-        )
-
-        if (this.$wire.type === 'wizard' && JSON.stringify(sectionVisibility) !== JSON.stringify(this.$wire.stepVisibility)) {
-            this.$wire.stepVisibility = sectionVisibility
-            this.$wire.$refresh() // We need to refresh so that the "Send" button shows up instead of "Continue" if next steps are conditionally hidden.
+    syncSectionStepVisibility() {
+        // Alpine determines step visibility only for section-based wizards.
+        if (this.$wire.type !== 'wizard' || this.$wire.usesFormPages) {
+            return
         }
 
-        return sectionVisibility
+        // Refresh only when step visibility changes so Livewire can update the wizard
+        // controls and clear validation errors for hidden steps.
+        if (JSON.stringify(this.sections) !== JSON.stringify(this.$wire.sectionStepVisibility)) {
+            this.$wire.sectionStepVisibility = this.sections
+            this.$wire.$refresh()
+        }
     },
 
     showField(field) {
         return this.fields[field].visible
     },
 
-    showSection(section) {
-        return this.sections[section]
+    showSection(sectionNumber) {
+        return this.sections[sectionNumber] ?? false
     },
 
-    showStep(step) {
-        return this.sections[step]
+    showStep(stepNumber) {
+        // The view already renders only pages on the active Forms Pro path.
+        return this.$wire.usesFormPages || this.showSection(stepNumber)
     },
 }))

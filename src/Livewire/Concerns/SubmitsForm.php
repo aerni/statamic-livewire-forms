@@ -17,7 +17,7 @@ trait SubmitsForm
     {
         $this->validate();
 
-        $action = app(SubmitForm::class)->form($this->form);
+        $action = app(SubmitForm::class)->form($this->submissionForm());
 
         $this->handleFormEvents($action);
 

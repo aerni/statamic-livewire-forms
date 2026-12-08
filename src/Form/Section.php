@@ -5,15 +5,26 @@ namespace Aerni\LivewireForms\Form;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Statamic\Fields\Section as BlueprintSection;
 
 class Section
 {
     public function __construct(
         protected int $number,
-        protected array $fields,
-        protected ?string $display,
-        protected ?string $instructions,
+        public array $fields,
+        public ?string $display,
+        public ?string $instructions,
     ) {}
+
+    public static function fromBlueprintSection(BlueprintSection $section, int $number): self
+    {
+        return new self(
+            number: $number,
+            fields: $section->fields()->all()->keys()->all(),
+            display: $section->display(),
+            instructions: $section->instructions(),
+        );
+    }
 
     public function number(): int
     {

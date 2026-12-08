@@ -7,59 +7,95 @@ use Aerni\LivewireForms\Exceptions\StepDoesNotExist;
 use Aerni\LivewireForms\Form\Step;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
-use Statamic\Fields\Section;
+use Livewire\Attributes\Locked;
+use Statamic\Forms\Logic\PageLogic;
 
 trait WithSteps
 {
     public int $currentStep = 1;
 
-    public array $stepVisibility = [];
+    public array $sectionStepVisibility = [];
+
+    #[Locked]
+    public bool $usesFormPages;
+
+    public function mountWithSteps(): void
+    {
+        $this->usesFormPages = $this->isWizardForm() && $this->formHasMultiplePages;
+    }
 
     #[Computed]
     public function steps(): Collection
     {
-        /* Ensure the step status can be assigned correctly on subsequent requests. */
-        unset($this->foundCurrentStep);
+        $steps = $this->usesFormPages ? $this->pageSteps() : $this->sectionSteps;
+        $foundCurrentStep = false;
 
-        return $this->formSections->map(function (Section $section, int $index) {
-            return new Step(
-                status: StepStatus::Next,
-                number: $index + 1,
-                fields: $section->fields()->all()->keys()->all(),
-                display: $section->display(),
-                instructions: $section->instructions(),
-            );
-        })
-            ->mapWithKeys(fn (Step $step) => [$step->number() => $this->assignStepStatus($step)]);
-    }
+        foreach ($steps as $step) {
+            if (! $this->isVisibleStep($step->number())) {
+                $step->status = StepStatus::Invisible;
 
-    protected function assignStepStatus(Step $step): Step
-    {
-        $this->foundCurrentStep ??= false;
+                continue;
+            }
 
-        if (! $this->stepIsVisible($step->handle())) {
-            $step->status = StepStatus::Invisible;
+            if ($step->number() === $this->currentStep) {
+                $step->status = StepStatus::Current;
+                $foundCurrentStep = true;
 
-            return $step;
+                continue;
+            }
+
+            $step->status = $foundCurrentStep ? StepStatus::Next : StepStatus::Previous;
         }
 
-        $step->status = $this->foundCurrentStep
-            ? StepStatus::Next
-            : StepStatus::Previous;
-
-        if ($step->number() === $this->currentStep) {
-            $this->foundCurrentStep = true;
-            $step->status = StepStatus::Current;
-        }
-
-        return $step;
+        return $steps;
     }
 
-    protected function setCurrentStep(int $step): void
+    private function pageSteps(): Collection
     {
-        $this->currentStep = $step;
+        return $this->pagePath()->map(fn (string $pageHandle, int $number) => Step::fromPage(
+            $this->formPages->get($pageHandle),
+            $number,
+            $this->sectionsByPage->get($pageHandle),
+        ));
+    }
 
-        unset($this->steps);
+    private function pagePath(): Collection
+    {
+        $pageIndexes = $this->formPages->keys()->flip();
+        $logic = new PageLogic($this->form);
+        $path = collect();
+        $visited = [];
+        $data = [];
+
+        // The browser supplies field eligibility after the first render.
+        $values = $this->submittableFields === []
+            ? $this->fields->map->value()
+            : $this->submittableFieldValues($this->fields);
+
+        $pageHandle = $this->form->formFields()->pages()->first()['id'] ?? null;
+
+        while ($pageHandle !== null && ! isset($visited[$pageHandle])) {
+            $visited[$pageHandle] = true;
+            $pageIndex = $pageIndexes->get($pageHandle);
+
+            if ($pageIndex !== null) {
+                $sections = $this->sectionsByPage->get($pageHandle);
+                $path->put($pageIndex + 1, $pageHandle);
+                $data = array_replace($data, $values->only($sections->flatMap->fields)->all());
+            }
+
+            $pageHandle = $logic->nextPage($pageHandle, $data);
+        }
+
+        return $path;
+    }
+
+    #[Computed]
+    protected function sectionSteps(): Collection
+    {
+        return $this->sections
+            ->map(Step::fromSection(...))
+            ->keyBy->number();
     }
 
     public function currentStep(): Step
@@ -75,77 +111,84 @@ trait WithSteps
 
     public function previousStep(): void
     {
-        $previousStep = $this->steps->last(fn (Step $step) => $step->isPrevious());
+        $previousStep = $this->findPreviousStep();
 
         throw_unless($previousStep, StepDoesNotExist::noPreviousStep($this->currentStep));
 
-        $this->setCurrentStep($previousStep->number());
+        $this->showStep($previousStep->number());
     }
 
     public function nextStep(): void
     {
-        $this->currentStep()->validate();
-
-        $nextStep = $this->steps->first(fn (Step $step) => $step->isNext());
+        $nextStep = $this->findNextStep();
 
         throw_unless($nextStep, StepDoesNotExist::noNextStep($this->currentStep));
 
-        $this->setCurrentStep($nextStep->number());
+        $this->showStep($nextStep->number());
     }
 
     public function showStep(int $step): void
     {
-        if ($step === $this->currentStep) {
+        if (! $this->canNavigateToStep($step)) {
             return;
         }
 
-        /* Only validate if we are navigating forward. */
-        if ($step > $this->currentStep) {
+        if ($this->steps->get($step)->isNext()) {
             $this->currentStep()->validate();
         }
 
-        $this->setCurrentStep($step);
+        $this->currentStep = $step;
+
+        unset($this->steps);
     }
 
     #[Computed]
     public function hasPreviousStep(): bool
     {
-        return (bool) $this->steps->last(fn (Step $step) => $step->isPrevious());
+        return $this->findPreviousStep() !== null;
     }
 
     #[Computed]
     public function hasNextStep(): bool
     {
-        return (bool) $this->steps->first(fn (Step $step) => $step->isNext());
+        return $this->findNextStep() !== null;
+    }
+
+    private function findPreviousStep(): ?Step
+    {
+        return $this->steps->last(fn (Step $step) => $step->isPrevious());
+    }
+
+    private function findNextStep(): ?Step
+    {
+        return $this->steps->first(fn (Step $step) => $step->isNext());
     }
 
     public function canNavigateToStep(int $step): bool
     {
-        $step = $this->steps->get($step);
+        $target = $this->steps->get($step);
 
-        /* Allow navigation to all previous steps. */
-        if ($step->isPrevious()) {
-            return true;
-        }
-
-        /* Only allow navigation to the immediate next step. */
-        if ($step === $this->steps->first(fn (Step $step) => $step->isNext())) {
-            return true;
-        }
-
-        return false;
+        return $target !== null && ($target->isPrevious() || $target === $this->findNextStep());
     }
 
-    protected function stepIsVisible(string $handle): bool
+    private function isVisibleStep(int $step): bool
     {
-        return $this->stepVisibility[$handle] ?? true;
+        return $this->usesFormPages || ($this->sectionStepVisibility[$step] ?? true);
     }
 
-    public function updatedStepVisibility($value): void
+    public function updatedSectionStepVisibility($value): void
     {
-        /* Remove validation errors of hidden steps. */
-        collect($this->stepVisibility)
-            ->filter(fn (bool $value) => $value === false)
-            ->each(fn (bool $visible, string $handle) => $this->steps->firstWhere(fn ($step) => $step->handle() === $handle)->resetErrorBag());
+        unset($this->steps);
+
+        // Livewire starts on step 1 before Alpine checks visibility. Rendering fails if that step is hidden.
+        if ($this->currentStep === 1 && ! $this->isVisibleStep(1)) {
+            $firstVisibleStep = $this->sectionSteps->first(fn (Step $step) => $this->isVisibleStep($step->number()));
+
+            throw_unless($firstVisibleStep, StepDoesNotExist::stepIsInvisible($this->currentStep));
+
+            $this->currentStep = $firstVisibleStep->number();
+        }
+
+        $this->clearStepErrorsForExcludedFields();
     }
 }

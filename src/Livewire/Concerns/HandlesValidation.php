@@ -3,6 +3,8 @@
 namespace Aerni\LivewireForms\Livewire\Concerns;
 
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\Validator;
 use Livewire\Attributes\Locked;
 
 trait HandlesValidation
@@ -10,44 +12,103 @@ trait HandlesValidation
     #[Locked]
     public array $stepErrors = [];
 
-    public function bootHandlesValidation(): void
+    protected function prepareForValidation($attributes)
     {
-        $this->withValidator(function ($validator) {
-            /**
-             * Remove all fields that are not submittable from the data before validation to replicate
-             * Statamic's suggested validation pattern: https://statamic.dev/conditional-fields#validation
-             * This allows us to conditionally apply validation to conditionally shown fields using the 'sometimes' rule.
-             */
-            $fields = collect($validator->getValue('fields'))
-                ->filter(fn ($value, $field) => $this->submittableFields[$field])
-                ->map(fn ($field, $handle) => [
-                    ...$field,
-                    'value' => $this->submittableValue($field['value'], $this->submittableFields[$handle]),
-                ])
-                ->all();
+        $this->clearStepErrorsForExcludedFields();
 
-            $validator->setValue('fields', $fields);
+        $callback = $this->withValidatorCallback;
 
-            /**
-             * Validation errors in a Wizard form need special treatment.
-             */
+        $this->withValidator(function (Validator $validator) use ($callback): void {
+            $fields = collect($validator->getValue('fields'));
+            $validator->setValue('fields', $this->fieldValidationValues($fields));
+
+            if ($callback) {
+                $callback($validator);
+            }
+
             if ($this->isWizardForm()) {
-                $validator->after(function ($validator) {
-                    /* Store the current errors so that we can restore them after successfull validation. */
-                    $this->stepErrors = array_merge($this->stepErrors, $validator->errors()->messages());
-
-                    /**
-                     * If the validation of the current step fails, we need to merge all previously stored errors
-                     * to ensure that we don't reset the validation state of other steps in the process.
-                     */
-                    if ($validator->errors()->hasAny($this->currentStep()->fields()->map->key()->all())) {
-                        /* Ensure we don't add errors that already exist. */
-                        $errors = array_diff_key($this->stepErrors, $validator->errors()->messages());
-                        $validator->errors()->merge($errors);
-                    }
-                });
+                $validator->after($this->preserveStepErrors(...));
             }
         });
+
+        return parent::prepareForValidation($attributes);
+    }
+
+    private function fieldValidationValues(Collection $fields): array
+    {
+        // Omit excluded values so the 'sometimes' rule skips them.
+        return $fields
+            ->intersectByKeys($this->fieldsInSubmissionScope())
+            ->filter(fn ($field, $handle) => $this->submittableFields[$handle])
+            ->map(fn ($field, $handle) => [
+                ...$field,
+                'value' => $this->submittableValue($field['value'], $this->submittableFields[$handle]),
+            ])
+            ->all();
+    }
+
+    /**
+     * Store errors from this validation run and restore errors from other steps
+     * when the active step fails validation.
+     */
+    private function preserveStepErrors(Validator $validator): void
+    {
+        $errors = $validator->errors();
+        $this->stepErrors = array_merge($this->stepErrors, $errors->messages());
+
+        $step = $this->steps->first(fn ($step) => $step->isCurrent());
+
+        if ($step && $errors->hasAny($step->fields()->map->key()->all())) {
+            $errors->merge(array_diff_key($this->stepErrors, $errors->messages()));
+        }
+    }
+
+    public function updatedSubmittableFields(): void
+    {
+        $this->clearStepErrorsForExcludedFields();
+    }
+
+    protected function clearStepErrorsForExcludedFields(): void
+    {
+        if (! $this->isWizardForm() || $this->stepErrors === []) {
+            return;
+        }
+
+        $wizardFields = $this->fieldsInSubmissionScope();
+        $errorsToClear = [];
+
+        foreach (array_keys($this->stepErrors) as $key) {
+            $segments = explode('.', $key);
+            [$scope, $field] = array_pad($segments, 2, '');
+
+            if ($scope !== 'fields') {
+                continue;
+            }
+
+            if (! $wizardFields->has($field) || $this->fieldValueIsExcluded($field, array_slice($segments, 3))) {
+                $errorsToClear[] = $key;
+            }
+        }
+
+        if ($errorsToClear !== []) {
+            $this->resetStepErrorBag($errorsToClear);
+        }
+    }
+
+    private function fieldValueIsExcluded(string $field, array $nestedPath): bool
+    {
+        $eligibility = $this->submittableFields[$field] ?? true;
+
+        // An excluded group makes all of its descendants ineligible too.
+        foreach ($nestedPath as $handle) {
+            if (! is_array($eligibility)) {
+                break;
+            }
+
+            $eligibility = $eligibility[$handle] ?? true;
+        }
+
+        return $eligibility === false;
     }
 
     public function resetStepErrorBag(string|array $keys): void
@@ -59,7 +120,7 @@ trait HandlesValidation
 
     protected function rules(): array
     {
-        return $this->fields
+        return $this->fieldsInSubmissionScope()
             ->mapWithKeys(fn ($field) => $field->rules())
             ->toArray();
     }
