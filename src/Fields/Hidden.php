@@ -2,6 +2,4 @@
 
 namespace Aerni\LivewireForms\Fields;
 
-class Hidden extends Field
-{
-}
+class Hidden extends Field {}
