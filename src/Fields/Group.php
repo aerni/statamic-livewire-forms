@@ -13,7 +13,7 @@ class Group extends Field
 
     public function fields(): Collection
     {
-        return $this->childFields()->filter(fn (Field $field) => $field->type !== 'hidden' && ! $field->hidden);
+        return $this->childFields()->reject->hidden;
     }
 
     protected function childFields(): Collection
@@ -59,6 +59,11 @@ class Group extends Field
             ])
             ->values()
             ->all();
+    }
+
+    protected function hiddenProperty(): bool
+    {
+        return parent::hiddenProperty() || $this->fields()->isEmpty();
     }
 
     protected function defaultProperty(mixed $default = null): array

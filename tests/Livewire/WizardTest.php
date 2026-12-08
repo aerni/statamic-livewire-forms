@@ -414,6 +414,7 @@ it('starts a section wizard on the first visible step after a hidden-only sectio
     ]])->save();
 
     Livewire::test(BaseForm::class, ['handle' => 'wizard'])
+        ->assertSnapshotSetStrict('fields.campaign.properties.hidden', true)
         ->update(updates: [
             'submittableFields' => ['campaign' => true, 'company' => false, 'name' => true, 'honeypot' => true],
             'sectionStepVisibility' => [1 => false, 2 => false, 3 => true],
@@ -447,6 +448,36 @@ it('starts a section wizard on the first visible step when conditions hide the f
         ])
         ->assertSet('currentStep', 2)
         ->assertSeeHtml("showField('referred')");
+});
+
+it('hides empty groups and keeps hidden group values in a section wizard', function () {
+    Composer::shouldReceive('isInstalled')->with('statamic/forms-pro')->andReturn(false);
+
+    Form::make('wizard')->set('type', 'wizard')->formFields(['sections' => [
+        ['display' => 'Metadata', 'fields' => [
+            ['handle' => 'empty', 'field' => ['type' => 'group', 'fields' => []]],
+            ['handle' => 'metadata', 'field' => ['type' => 'group', 'fields' => [
+                ['handle' => 'source', 'field' => ['type' => 'hidden', 'default' => 'newsletter']],
+            ]]],
+        ]],
+        ['display' => 'Contact', 'fields' => [
+            ['handle' => 'name', 'field' => ['type' => 'short_answer', 'validate' => 'required']],
+        ]],
+    ]])->save();
+
+    Livewire::test(BaseForm::class, ['handle' => 'wizard'])
+        ->assertDontSeeHtml("showField('empty')")
+        ->assertDontSeeHtml("showField('metadata')")
+        ->update(updates: [
+            'submittableFields' => ['empty' => [], 'metadata' => ['source' => true], 'name' => true, 'honeypot' => true],
+            'sectionStepVisibility' => [1 => false, 2 => true],
+        ])
+        ->assertSet('currentStep', 2)
+        ->set('fields.name.value', 'Ada')
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    expect(Form::find('wizard')->submissions()->first()->get('metadata'))->toBe(['source' => 'newsletter']);
 });
 
 it('skips validation for hidden section steps and honors sometimes on visible steps', function () {

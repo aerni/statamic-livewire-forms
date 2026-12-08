@@ -20,7 +20,7 @@ Alpine.data('form', () => ({
 
         this.$wire.submittableFields = Object.fromEntries(entries.map(([handle, field]) => [handle, this.processField({
             conditions: field.properties.conditions,
-            hidden: field.properties.hidden || field.properties.type === 'hidden',
+            hidden: field.properties.hidden,
             always_save: field.properties.always_save,
             fields: field.properties.fields,
             sectionNumber: field.sectionNumber,
@@ -47,6 +47,11 @@ Alpine.data('form', () => ({
             child.handle,
             this.processField(child, `${path}.${child.handle}`, values, processed),
         ]))
+
+        const hasVisibleChildren = field.fields.some((child) => processed[`${path}.${child.handle}`].visible)
+
+        // Avoid showing an empty group when none of its fields are visible.
+        processed[path].visible = processed[path].visible && hasVisibleChildren
 
         return submittable ? children : false
     },

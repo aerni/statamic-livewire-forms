@@ -63,6 +63,11 @@ abstract class Field implements Arrayable
         ];
     }
 
+    protected function hiddenProperty(): bool
+    {
+        return $this->type === 'hidden' || $this->field->get('hidden');
+    }
+
     protected function sectionNumber(): ?int
     {
         return Livewire::current()->sections
