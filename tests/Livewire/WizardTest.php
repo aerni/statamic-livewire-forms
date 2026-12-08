@@ -26,6 +26,7 @@ it('renders and validates a Forms Pro wizard even when the saved type is basic',
                 'id' => 'contact',
                 'display' => 'Contact details',
                 'instructions' => 'Tell us how to reach you.',
+                'button_label' => 'Review contact details',
                 'sections' => [
                     [
                         'display' => 'Your name',
@@ -41,6 +42,7 @@ it('renders and validates a Forms Pro wizard even when the saved type is basic',
             [
                 'id' => 'message',
                 'display' => 'Your message',
+                'button_label' => 'Finish registration',
                 'sections' => [[
                     'display' => 'Your message',
                     'fields' => [['handle' => 'message', 'field' => ['type' => 'long_answer', 'validate' => 'required']]],
@@ -66,6 +68,7 @@ it('renders and validates a Forms Pro wizard even when the saved type is basic',
         ->assertSet('formHasMultiplePages', true)
         ->assertSet('usesFormPages', false)
         ->assertSeeHtml("showField('message')")
+        ->assertSee('Finish registration')
         ->assertDontSeeHtml('wire:click="nextStep"');
 
     expect($basic->instance()->steps->get(1)->sections())->toHaveCount(1);
@@ -89,6 +92,8 @@ it('renders and validates a Forms Pro wizard even when the saved type is basic',
         ->assertSeeHtml('wire:model.live.change="fields.name.value"')
         ->assertSeeHtml('wire:model.live.change="fields.email.value"')
         ->assertDontSeeHtml("showField('message')")
+        ->assertSee('Review contact details')
+        ->assertDontSee('Finish registration')
         ->set('submittableFields', ['name' => true, 'email' => true, 'message' => true, 'honeypot' => true])
         ->call('nextStep')
         ->assertHasErrors(['fields.name.value' => 'required', 'fields.email.value' => 'required'])
@@ -101,6 +106,7 @@ it('renders and validates a Forms Pro wizard even when the saved type is basic',
         ->assertSeeHtml('-section-3-label"')
         ->assertSeeHtml('x-show="showSection(3)"')
         ->assertSeeHtml("showField('message')")
+        ->assertSee('Finish registration')
         ->assertDontSee('Use your full name.')
         ->assertDontSeeHtml('wire:click="nextStep"')
         ->call('previousStep')
@@ -125,6 +131,74 @@ it('renders and validates a Forms Pro wizard even when the saved type is basic',
         ->toThrow(CannotUpdateLockedPropertyException::class);
 });
 
+it('uses the single page submit label for basic forms and section wizards', function (string $type, ?string $label, string $expected) {
+    Composer::shouldReceive('isInstalled')->with('statamic/forms-pro')->andReturn(false);
+
+    Form::make('wizard')->set('type', $type)->formFields(['pages' => [[
+        'id' => 'contact',
+        ...($label === null ? [] : ['button_label' => $label]),
+        'show_previous_button' => false,
+        'sections' => [
+            ['fields' => [['handle' => 'name', 'field' => ['type' => 'short_answer']]]],
+            ['fields' => [['handle' => 'message', 'field' => ['type' => 'long_answer']]]],
+        ],
+    ]]])->save();
+
+    $form = Livewire::test(BaseForm::class, ['handle' => 'wizard']);
+
+    if ($type === 'wizard') {
+        $form->assertSee('Continue')
+            ->assertDontSee($expected)
+            ->set('submittableFields', ['name' => true, 'message' => true, 'honeypot' => true])
+            ->call('nextStep')
+            ->assertSeeHtml('wire:click="previousStep"')
+            ->assertSee('Back');
+    }
+
+    $form->assertSee($expected)->assertSeeHtml('type="submit"');
+})->with([
+    'basic' => ['basic', 'Send my message', 'Send my message'],
+    'wizard' => ['wizard', 'Send my message', 'Send my message'],
+    'unset label' => ['basic', null, 'Submit'],
+]);
+
+it('uses the current Forms Pro page settings for the back button', function (array $settings, ?string $label) {
+    Composer::shouldReceive('isInstalled')->with('statamic/forms-pro')->andReturn(true);
+
+    Form::make('wizard')->formFields(['pages' => [
+        [
+            'id' => 'first',
+            'show_previous_button' => true,
+            'sections' => [['fields' => [['handle' => 'name', 'field' => ['type' => 'short_answer']]]]],
+        ],
+        [
+            'id' => 'second',
+            ...$settings,
+            'sections' => [['fields' => [['handle' => 'message', 'field' => ['type' => 'long_answer']]]]],
+        ],
+    ]])->save();
+
+    $wizard = Livewire::test(BaseForm::class, ['handle' => 'wizard'])
+        ->assertDontSeeHtml('wire:click="previousStep"')
+        ->set('submittableFields', ['name' => true, 'message' => true, 'honeypot' => true])
+        ->call('nextStep')
+        ->assertSet('currentStep', 2);
+
+    if ($label === null) {
+        $wizard->assertDontSeeHtml('wire:click="previousStep"');
+
+        return;
+    }
+
+    $wizard->assertSeeHtml('wire:click="previousStep"')->assertSee($label);
+})->with([
+    'unset' => [[], null],
+    'disabled with a label' => [['show_previous_button' => false, 'previous_page_label' => 'Return to contact'], null],
+    'enabled without a label' => [['show_previous_button' => true], 'Previous Page'],
+    'enabled with a label' => [['show_previous_button' => true, 'previous_page_label' => 'Return to contact'], 'Return to contact'],
+    'label without a toggle' => [['previous_page_label' => 'Return to contact'], null],
+]);
+
 it('continues past a Forms Pro page with no input fields', function () {
     Composer::shouldReceive('isInstalled')->with('statamic/forms-pro')->andReturn(true);
 
@@ -141,9 +215,11 @@ it('continues past a Forms Pro page with no input fields', function () {
 
     Livewire::test(BaseForm::class, ['handle' => 'wizard', 'type' => 'wizard'])
         ->assertSee('Read before continuing.')
+        ->assertSee('Next Page')
         ->assertSee('Page 2 of 2')
         ->call('nextStep')
         ->assertSet('currentStep', 2)
+        ->assertSee('Submit')
         ->assertSeeHtml('wire:model.live.change="fields.name.value"');
 });
 
@@ -333,6 +409,7 @@ it('ignores defaults on skipped pages when evaluating Forms Pro rules', function
         ]]]],
         [
             'id' => 'middle',
+            'button_label' => 'Continue to registration details',
             'rules' => [[
                 'destination' => 'end',
                 'conditions' => [['field' => 'priority', 'operator' => 'equals', 'value' => 'urgent']],
@@ -351,6 +428,7 @@ it('ignores defaults on skipped pages when evaluating Forms Pro rules', function
         ->set('submittableFields', ['route' => true, 'priority' => true, 'name' => true, 'honeypot' => true])
         ->call('nextStep')
         ->assertSet('currentStep', 3)
+        ->assertSee('Continue to registration details')
         ->call('nextStep')
         ->assertSet('currentStep', 4)
         ->call('nextStep')
