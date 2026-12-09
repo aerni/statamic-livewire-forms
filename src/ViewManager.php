@@ -25,12 +25,23 @@ class ViewManager
         );
     }
 
+    public function formViewPath(string $view): string
+    {
+        return $view !== $this->defaultView() || $this->viewExists($view)
+            ? $this->viewPath($view)
+            : 'livewire-forms::default';
+    }
+
     public function themeViewPath(string $theme, string $view): string
     {
         $themeView = $this->viewPath("{$theme}/{$view}");
         $defaultThemeView = $this->viewPath("{$this->defaultTheme()}/{$view}");
 
-        return view()->exists($themeView) ? $themeView : $defaultThemeView;
+        return match (true) {
+            view()->exists($themeView) => $themeView,
+            view()->exists($defaultThemeView) => $defaultThemeView,
+            default => "livewire-forms::default.{$view}",
+        };
     }
 
     public function themeViewExists(string $theme, string $view): bool

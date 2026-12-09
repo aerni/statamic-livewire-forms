@@ -2,6 +2,7 @@
 
 namespace Aerni\LivewireForms\Livewire\Concerns;
 
+use Aerni\LivewireForms\Form\Step;
 use Illuminate\Support\Collection;
 
 trait HandlesValues
@@ -10,16 +11,49 @@ trait HandlesValues
 
     public array $submittableFields = [];
 
-    protected function values(): Collection
+    /**
+     * Limit validation and submission to the active path for Forms Pro wizards.
+     */
+    protected function fieldsInSubmissionScope(): Collection
     {
-        return $this->fields->map(fn ($field) => $field->value());
+        if (! $this->usesFormPages) {
+            return $this->fields;
+        }
+
+        $fieldHandles = $this->steps
+            ->filter(fn (Step $step) => ! $step->isInvisible() || $step->fields()->isEmpty())
+            ->flatMap->sections()
+            ->flatMap->fields
+            ->push($this->honeypot->handle)
+            ->all();
+
+        return $this->fields->only($fieldHandles);
     }
 
-    protected function processedValues(): Collection
+    protected function submittableValues(): Collection
     {
-        return $this->fields
-            ->filter(fn ($field) => $this->submittableFields[$field->handle])
-            ->map(fn ($field) => $field->process());
+        return $this->submittableFieldValues($this->fieldsInSubmissionScope());
+    }
+
+    protected function submittableFieldValues(Collection $fields): Collection
+    {
+        return $fields
+            ->filter(fn ($field, $handle) => $this->submittableFields[$handle])
+            ->map(fn ($field, $handle) => $this->submittableValue($field->value(), $this->submittableFields[$handle]));
+    }
+
+    protected function submittableValue(mixed $value, mixed $submittable): mixed
+    {
+        /* A non-group field has no children, so its value stays as it is. */
+        if (! is_array($value) || ! is_array($submittable)) {
+            return $value;
+        }
+
+        /* An included group lists each child. A missing child stays, and false drops it. */
+        return collect($value)
+            ->filter(fn ($child, $handle) => ($submittable[$handle] ?? true) !== false)
+            ->map(fn ($child, $handle) => $this->submittableValue($child, $submittable[$handle] ?? true))
+            ->all();
     }
 
     protected function resetValues(): void

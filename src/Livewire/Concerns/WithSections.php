@@ -5,21 +5,33 @@ namespace Aerni\LivewireForms\Livewire\Concerns;
 use Aerni\LivewireForms\Form\Section;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
-use Statamic\Fields\Section as FormSection;
+use Statamic\Fields\Section as BlueprintSection;
 
 trait WithSections
 {
     #[Computed]
     public function sections(): Collection
     {
-        return $this->formSections->map(function (FormSection $section, int $index) {
-            return new Section(
-                number: $index + 1,
-                fields: $section->fields()->all()->keys()->all(),
-                display: $section->display(),
-                instructions: $section->instructions(),
-            );
-        });
+        return $this->sectionsByPage->collapse();
+    }
+
+    #[Computed]
+    protected function sectionsByPage(): Collection
+    {
+        $sectionsByPage = [];
+        $sectionOffset = 0;
+
+        foreach ($this->formPages as $pageHandle => $page) {
+            $sections = $page->sections()
+                ->filter(fn (BlueprintSection $section) => $section->fields()->all()->isNotEmpty())
+                ->values()
+                ->map(fn (BlueprintSection $section, int $index) => Section::fromBlueprintSection($section, $sectionOffset + $index + 1));
+
+            $sectionsByPage[$pageHandle] = $sections;
+            $sectionOffset += $sections->count();
+        }
+
+        return collect($sectionsByPage);
     }
 
     public function section(string $handle): ?Section

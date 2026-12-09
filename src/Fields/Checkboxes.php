@@ -2,11 +2,13 @@
 
 namespace Aerni\LivewireForms\Fields;
 
+use Aerni\LivewireForms\Fields\Concerns\NormalizesListValues;
 use Aerni\LivewireForms\Fields\Properties\WithInline;
 use Aerni\LivewireForms\Fields\Properties\WithOptions;
 
 class Checkboxes extends Field
 {
+    use NormalizesListValues;
     use WithInline;
     use WithOptions;
 

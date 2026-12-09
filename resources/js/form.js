@@ -7,64 +7,89 @@ Alpine.data('form', () => ({
     processForm() {
         this.fields = this.processFields(this.$wire.fields)
         this.sections = this.processSections(this.fields)
+
+        this.syncSectionStepVisibility()
     },
 
     processFields(fields) {
-        const values = Object.entries(fields).reduce((fields, [key, field]) => {
-            fields[key] = field.value
+        const entries = Object.entries(fields)
 
-            return fields
-        }, {})
+        const values = Object.fromEntries(entries.map(([handle, field]) => [handle, field.value]))
 
-        return Object.entries(fields).reduce((fields, [key, field]) => {
-            const passesConditions = new FieldConditions().showField(field.properties.conditions, values, key)
+        const processed = {}
 
-            fields[key] = {
-                visible: passesConditions && !field.properties.hidden,
-                submittable: field.properties.always_save || passesConditions,
-                section: field.section
-            }
+        this.$wire.submittableFields = Object.fromEntries(entries.map(([handle, field]) => [handle, this.processField({
+            conditions: field.properties.conditions,
+            hidden: field.properties.hidden,
+            always_save: field.properties.always_save,
+            fields: field.properties.fields,
+            sectionNumber: field.sectionNumber,
+        }, handle, values, processed)]))
 
-            this.$wire.submittableFields[key] = fields[key].submittable
+        return processed
+    },
 
-            return fields
-        }, {})
+    processField(field, path, values, processed) {
+        const passesConditions = new FieldConditions().showField(field.conditions, values, path)
+        const submittable = field.always_save || passesConditions
+
+        processed[path] = {
+            visible: passesConditions && !field.hidden,
+            submittable,
+            sectionNumber: field.sectionNumber ?? null,
+        }
+
+        if (!field.fields) {
+            return submittable
+        }
+
+        const children = Object.fromEntries(field.fields.map((child) => [
+            child.handle,
+            this.processField(child, `${path}.${child.handle}`, values, processed),
+        ]))
+
+        const hasVisibleChildren = field.fields.some((child) => processed[`${path}.${child.handle}`].visible)
+
+        // Avoid showing an empty group when none of its fields are visible.
+        processed[path].visible = processed[path].visible && hasVisibleChildren
+
+        return submittable ? children : false
     },
 
     processSections(fields) {
-        const visibleFieldsBySection = Object.entries(fields).reduce((sections, [key, field]) => {
-            if (field.section) {
-                sections[field.section] = sections[field.section] || []
-                sections[field.section].push(field.visible)
+        return Object.values(fields).reduce((sections, { sectionNumber, visible }) => {
+            if (sectionNumber !== null) {
+                sections[sectionNumber] = Boolean(sections[sectionNumber] || visible)
             }
 
             return sections
         }, {})
+    },
 
-        const sectionVisibility = Object.fromEntries(
-            Object.entries(visibleFieldsBySection).map(([section, visibilities]) => [
-                section,
-                visibilities.some(Boolean),
-            ])
-        )
-
-        if (this.$wire.type === 'wizard' && JSON.stringify(sectionVisibility) !== JSON.stringify(this.$wire.stepVisibility)) {
-            this.$wire.stepVisibility = sectionVisibility
-            this.$wire.$refresh() // We need to refresh so that the "Send" button shows up instead of "Continue" if next steps are conditionally hidden.
+    syncSectionStepVisibility() {
+        // Alpine determines step visibility only for section-based wizards.
+        if (this.$wire.type !== 'wizard' || this.$wire.usesFormPages) {
+            return
         }
 
-        return sectionVisibility
+        // Refresh only when step visibility changes so Livewire can update the wizard
+        // controls and clear validation errors for hidden steps.
+        if (JSON.stringify(this.sections) !== JSON.stringify(this.$wire.sectionStepVisibility)) {
+            this.$wire.sectionStepVisibility = this.sections
+            this.$wire.$refresh()
+        }
     },
 
     showField(field) {
         return this.fields[field].visible
     },
 
-    showSection(section) {
-        return this.sections[section]
+    showSection(sectionNumber) {
+        return this.sections[sectionNumber] ?? false
     },
 
-    showStep(step) {
-        return this.sections[step]
+    showStep(stepNumber) {
+        // The view already renders only pages on the active Forms Pro path.
+        return this.$wire.usesFormPages || this.showSection(stepNumber)
     },
 }))

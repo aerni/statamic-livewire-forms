@@ -3,6 +3,7 @@
 namespace Aerni\LivewireForms\Livewire\Concerns;
 
 use Livewire\Attributes\Locked;
+use Statamic\Statamic;
 
 trait WithType
 {
@@ -16,6 +17,10 @@ trait WithType
 
     protected function type(): string
     {
+        if (Statamic::formsProInstalled()) {
+            return $this->formHasMultiplePages ? 'wizard' : 'basic';
+        }
+
         return match ($this->type ?? $this->form->type) {
             'wizard' => 'wizard',
             default => 'basic',

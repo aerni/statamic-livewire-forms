@@ -6,7 +6,6 @@ use Aerni\LivewireForms\Exceptions\FormNotFoundException;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Statamic\Facades\Form;
-use Statamic\Fields\Section;
 
 trait WithForm
 {
@@ -17,11 +16,15 @@ trait WithForm
             ?? throw new FormNotFoundException($this->handle);
     }
 
-    #[Computed(true)]
-    protected function formSections(): Collection
+    #[Computed]
+    protected function formHasMultiplePages(): bool
     {
-        return $this->form->blueprint()->tabs()->first()->sections()
-            ->filter(fn (Section $section) => $section->fields()->all()->isNotEmpty())
-            ->values();
+        return $this->form->hasMultiplePages();
+    }
+
+    #[Computed]
+    protected function formPages(): Collection
+    {
+        return $this->form->blueprint()->tabs();
     }
 }

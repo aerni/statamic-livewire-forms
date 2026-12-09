@@ -1,10 +1,11 @@
-![Statamic](https://flat.badgen.net/badge/Statamic/5.0+/FF269E) ![Packagist version](https://flat.badgen.net/packagist/v/aerni/livewire-forms/latest) ![Packagist Total Downloads](https://flat.badgen.net/packagist/dt/aerni/livewire-forms)
+![Statamic](https://flat.badgen.net/badge/Statamic/6.44.2%2B/FF269E) ![Packagist version](https://flat.badgen.net/packagist/v/aerni/livewire-forms/latest) ![Packagist Total Downloads](https://flat.badgen.net/packagist/dt/aerni/livewire-forms)
 
 # Livewire Forms
 This addon provides a powerful framework to use Statamic forms with Laravel Livewire. No more submitting your form with AJAX or dealing with funky client-side validation libraries. Livewire Forms is a powerhouse that will make your life soooo much easier!
 
 ## Features
-- Use your Statamic form blueprints as a form builder
+- Build forms with Statamic Forms 2.0 fieldtypes
+- Build wizards with Forms Pro pages and page rules, or with sections on standard forms
 - Real-time validation with fine-grained control over each field
 - No need for a client-side form validation library
 - One source of truth for your validation rules
@@ -14,6 +15,9 @@ This addon provides a powerful framework to use Statamic forms with Laravel Live
 - Configured and styled form views
 
 ## Installation
+
+Livewire Forms 11 requires Statamic `^6.44.2`.
+
 Install the addon using Composer:
 
 ```bash
@@ -104,9 +108,9 @@ There are a number of helpful commands to help you create views, themes and comp
 
 The views of this addon are styled with [Tailwind CSS](https://tailwindcss.com/) and [@tailwindcss/forms](https://github.com/tailwindlabs/tailwindcss-forms). However, you are free to change the views however you please.
 
-### Run the setup command
+### Customize the form views (optional)
 
-Go ahead and run the `livewire-forms:setup` command in your console. It will guide you through creating your first [view](https://github.com/aerni/statamic-livewire-forms#views) and [theme](https://github.com/aerni/statamic-livewire-forms#themes). Optionally, you may also create a [component](https://github.com/aerni/statamic-livewire-forms#components) for complete control of your form.
+Forms can render with the bundled views. To customize them, run `livewire-forms:setup` to create a local [view](#views) and [theme](#themes). The command can also create a [component](#components) for your form.
 
 ```bash
 php please livewire-forms:setup
@@ -121,27 +125,27 @@ Add the Livewire form component to your template and provide the handle of the S
 {{ livewire:form handle="contact" }}
 
 <!-- Blade -->
-<livewire:form handle="contact">
+<livewire:form handle="contact" />
 ```
 
-You can also dynamically render a form that was selected via Statamic's Form fieldtype:
+If a Statamic Form field named `form` has a single selected form, pass the selected form’s handle.
 
 ```blade
 <!-- Antlers -->
-{{ livewire:form :handle="field:handle" }}
+{{ livewire:form :handle="form:handle" }}
 
 <!-- Blade -->
-<livewire:form :handle="field:handle">
+<livewire:form :handle="$form->handle" />
 ```
 
 Use the `view` and `theme` parameters if you want to use a view or theme that is different from the defaults defined in `config/livewire-forms.php`.
 
 ```blade
 <!-- Antlers -->
-{{ livewire:form :handle="field:handle" view="contact" theme="regular" }}
+{{ livewire:form handle="contact" view="contact" theme="regular" }}
 
 <!-- Blade -->
-<livewire:form :handle="field:handle" view="contact" theme="regular">
+<livewire:form handle="contact" view="contact" theme="regular" />
 ```
 
 #### Available Properties
@@ -152,6 +156,11 @@ Use the `view` and `theme` parameters if you want to use a view or theme that is
 | `view`     | The component view you want to use (optional)                         |
 | `theme`    | The theme you want to use (optional)                                  |
 | `redirect` | Redirect the user to this URL after successfull submission (optional) |
+
+### Wizard forms
+
+- **With Forms Pro.** Create multiple pages in the Forms builder. Each page becomes a wizard step and can contain several sections. Page rules determine which steps users visit. A form with one page renders as a basic form.
+- **Without Forms Pro.** Set **Type** to **Wizard** under **Livewire Forms** in the form settings. Each section becomes a step. **Basic** shows all sections on one screen.
 
 ## Views
 
@@ -221,7 +230,7 @@ php please livewire-forms:theme
 
 ### Autoloading
 
-Themes are autoloaded by the handle of a form. In the example below, it will try to load the views of the `contact` theme. If the theme doesn't exist, it will fall back to the default theme defined in `config/livewire-forms.php`. If a single view of the selected theme doesn't exist, it will fall back to the default theme for that particular view.
+Themes are autoloaded by the handle of a form. In the example below, it will try to load the views of the `contact` theme. If the theme doesn't exist, it will fall back to the default theme defined in `config/livewire-forms.php`. Each view is looked up in the selected theme, the configured default theme, and then the package.
 
 ```blade
 {{ livewire:form handle="contact" }}
@@ -231,15 +240,13 @@ Themes are autoloaded by the handle of a form. In the example below, it will try
 
 ### Field Views
 
-By default, each field will load the view by its type. For example, a `subscription` field of `type: radio` will load the `radio.blade.php` view.
+The fieldtype determines the default view. For example, a Multiple Choice field uses `fields/multi_choice.blade.php` from the form's theme. Edit that template to customize all Multiple Choice fields in the theme.
 
-Sometimes you may want to load a different view for a given field, like a fancy radio button group for selecting a subscription. Field views are autoloaded by the field's handle. In this example, you can simply create a `subscription.blade.php` view under the theme's `fields` folder to autoload your custom view.
-
-You may manually override a field's view by adding `view: {the_name_of_the_view}` to the field's config in the blueprint.
+To use a custom view for a single field, create a template such as `fields/subscription_choices.blade.php`. Set `view: subscription_choices` in that field's form configuration, or call `$fields->get('subscription')->view('subscription_choices')` in your component's `mountedFields()` method.
 
 ## Components
 
-Sometimes, you need more control over your form. For instance, if you want to dynamically populate a select field's options. There are a couple of concepts that help you customize your form experience.
+Sometimes, you need more control over your form. For instance, if you want to dynamically populate a dropdown's options. There are a couple of concepts that help you customize your form experience.
 
 #### Creating a component
 
@@ -258,7 +265,7 @@ Custom components are autoloaded by matching the class name with the form's hand
 {{ livewire:form handle="contact" }}
 
 <!-- Blade -->
-<livewire:form handle="contact">
+<livewire:form handle="contact" />
 ```
 
 >**Note:** For the autoloading magic to work, the component's name needs to end with `Form`, e.g., `ContactForm.php.`
@@ -272,28 +279,29 @@ You can also explicitly load a custom component by name like you would with any 
 {{ livewire:contact-form my-custom-prop="value" }}
 
 <!-- Blade -->
-<livewire:contact-form my-custom-prop="value">
+<livewire:contact-form my-custom-prop="value" />
 ```
 
 ### Field Models
 
 Each Statamic fieldtype is mapped to a Livewire Forms field model. Models are responsible for generating a field's properties like `view`, `display`, `instructions`, `options`, and so on. You can find the default mappings in `config/livewire-forms.php`.
 
-For instance, all the fields of type `\Statamic\Fieldtypes\Select::class` are bound to the `\Aerni\LivewireForms\Fields\Select::class` model. A field property is created for each model method ending with `Property`, e.g. `optionsProperty()` will generate an `options` property.
+For instance, all the fields of type `\Statamic\Forms\Fieldtypes\Dropdown::class` are bound to the `\Aerni\LivewireForms\Fields\Dropdown::class` model. A field property is created for each model method ending with `Property`, e.g. `optionsProperty()` will generate an `options` property.
 
 To change a field's default model, simply change the binding in the `models` property in your component:
 
 ```php
 protected array $models = [
-    \Statamic\Fieldtypes\Select::class => \App\Fields\Select::class,
+    \Statamic\Forms\Fieldtypes\Dropdown::class => \App\Fields\Dropdown::class,
 ];
 ```
 
-If you want to change a model for a specific field only, simply use the field's handle as the key instead:
+To change the model for a specific field, use its full handle path as the key. A top-level field uses its handle. For a field inside a group, join the group and field handles with dots.
 
 ```php
 protected array $models = [
-    'products' => \App\Fields\SelectProduct::class,
+    'products' => \App\Fields\ProductDropdown::class,
+    'billing.address.street' => \App\Fields\StreetAddress::class,
 ];
 ```
 
@@ -316,7 +324,7 @@ public function mountedFields(Collection $fields): void
 
 #### Form Submitted
 
-Use this hook to modify the form submission before it is processed by Statamic.
+Use this hook to modify the submission after Statamic validates and processes the field values, before it saves the submission or dispatches form emails.
 
 ```php
 public function formSubmitted(Submission $submission): void
@@ -329,11 +337,11 @@ public function formSubmitted(Submission $submission): void
 
 ### Events
 
-This addon dispatches the following Events.
+You can listen for submissions in Livewire or Statamic.
 
 #### Form Submitted
 
-The `form-submitted` Livewire and `FormSubmitted` Statamic event is dispatched right after the Form Submitted hook. You can listen to this event as follows.
+Statamic dispatches `FormSubmitted`. Livewire Forms runs the component’s `formSubmitted()` hook while handling that event, then dispatches the Livewire `form-submitted` event.
 
 **Livewire**
 ```js
@@ -358,56 +366,60 @@ public function handle(FormSubmitted $event)
 
 ### Customization Example
 
-In the following example we want to dynamically generate the options of a select field based on the entries of a Statamic collection. We also want to change the view of the field because the design needs to be different to a regular select field. There are two ways to achieve our task. We can either create a `custom field model` or use the `hydratedFields` callback. Choose whichever route feels better to you.
+Use a custom field model or the `mountedFields()` hook to populate a Dropdown from a Statamic collection and render it with a custom field view.
 
 #### Using a custom field model
 
-We start by creating a new `SelectProduct` field model class that extends the default `Select` model class. We then override the `optionsProperty` method to return our options from a collection. We also assign a different view using the `$view` class property.
+We start by creating a new `ProductDropdown` field model class that extends the default `Dropdown` model class. We then override the `optionsProperty` method to return our options from a collection. We also assign a different view using the `$view` class property.
 
 ```php
 namespace App\Fields;
 
-use Aerni\LivewireForms\Fields\Select;
+use Aerni\LivewireForms\Fields\Dropdown;
 use Statamic\Facades\Entry;
 
-class SelectProduct extends Select
+class ProductDropdown extends Dropdown
 {
-    protected string $view = 'select_product';
+    protected string $view = 'product_dropdown';
 
-    public function optionsProperty(): array
+    protected function optionsProperty(?array $options = null): array
     {
-        return Entry::whereCollection('products')
+        $options ??= Entry::whereCollection('products')
             ->mapWithKeys(fn ($product) => [$product->slug() => $product->get('title')])
             ->all();
+
+        return parent::optionsProperty($options);
     }
 }
 ```
 
-Next, we need to tell the form which field we want to use the `SelectProduct` model for. In our case, we only want to use the `SelectProduct` model for the select field with the handle `products`.
+Next, we need to tell the form which field we want to use the `ProductDropdown` model for. In our case, we only want to use the `ProductDropdown` model for the dropdown with the handle `products`.
 
 ```php
 namespace App\Livewire;
 
-use Aerni\LivewireForms\Livewire\Form;
+use Aerni\LivewireForms\Livewire\BaseForm;
 
-class ContactForm extends Form
+class ContactForm extends BaseForm
 {
     protected array $models = [
-        'products' => \App\Fields\SelectProduct::class,
+        'products' => \App\Fields\ProductDropdown::class,
     ];
 }
 ```
 
 #### Using the mountedFields hook
 
-Instead of defining a new field model, we can also achieve the same thing using the `mountedFields` hook.
+In your custom form component, set the field options and view in `mountedFields()`.
 
 ```php
 namespace App\Livewire;
 
-use Aerni\LivewireForms\Livewire\Form;
+use Aerni\LivewireForms\Livewire\BaseForm;
+use Illuminate\Support\Collection;
+use Statamic\Facades\Entry;
 
-class ContactForm extends Form
+class ContactForm extends BaseForm
 {
     public function mountedFields(Collection $fields): void
     {
@@ -417,7 +429,7 @@ class ContactForm extends Form
 
         $fields->get('products')
             ->options($options)
-            ->view('select_product');
+            ->view('product_dropdown');
     }
 }
 ```
@@ -431,20 +443,20 @@ Lastly, we need to render our new `ContactForm` component in the template.
 {{ livewire:form handle="contact" }}
 
 <!-- Blade -->
-<livewire:form handle="contact">
+<livewire:form handle="contact" />
 ```
 
 ## Validation
 
 ### Validation Rules
 
-You can use any validation rule you want. Simply add it to the field in the form blueprint or use the blueprint builder in the CP.
+Add validation rules to a field in the Forms builder.
 
-To validate against the value of another field, you need to get its value like in the following example:
+When a validation rule depends on another field, refer to that field by its handle.
 
 ```yaml
 validate:
-  - 'required_if:fields.newsletter.value,true'
+  - 'required_if:newsletter,true'
 ```
 
 ### Real-time Validation
@@ -452,29 +464,21 @@ validate:
 Real-time validation works out of the box by updating the field's value on [change event](https://livewire.laravel.com/docs/wire-model#updating-on-change-event). You may override this behavior by setting the `wire_model` parameter in the field's config.
 
 ```yaml
-tabs:
-  main:
-    display: Main
-    sections:
-      -
-        fields:
-          -
-            handle: email
-            field:
-              type: text
-              wire_model: live.debounce.150ms
-              validate:
-                - required
-                - email
+handle: email
+field:
+  type: email
+  wire_model: live.debounce.150ms
+  validate:
+    - required
 ```
 
-To use Livewire's default behavior and defer all network requests until the form is submitted, you may set `wire_model: defer`.
+Set `wire_model: defer` to send the field’s value with the next Livewire request.
 
 ### Validation Messages
 
-You can customize the validation messages of your fields by creating a [custom form component](#components) and using either of the two methods below.
+You can customize Livewire’s validation messages in a [custom form component](#components).
 
->**Note:** Make sure to add `data` in front of the field's handle.
+Use `fields.<handle>.value.<rule>` for a top-level field.
 
 #### Using the `$messages` property
 
@@ -498,6 +502,8 @@ protected function messages(): array
 ## Localization
 
 There are a few default message strings, like the `submit button label` and `success message` that you might want to change. You can change the messages globally or on a per-form level.
+
+Set the Submit button label in the Forms builder. A per-form translation for `submit_button_label` takes precedence. With Forms Pro, you can also label the Next button and enable and label the Previous button on each page.
 
 ### Globally
 
@@ -535,21 +541,17 @@ You can translate your field display labels, instructions, options, and placehol
 
 ### Example
 
-**Form Blueprint**
+**Form field**
 ```yaml
-tabs:
-  main:
-    display: Main
-    sections:
-      -
-        display: Subscription
-        instructions: 'Choose your subscription below'
-        fields:
-          -
-            handle: subscription
-            field:
-              display: Subscription
-              placeholder: 'Which subscription do you want?'
+handle: subscription
+field:
+  type: dropdown
+  display: Subscription
+  instructions: 'Choose your subscription below'
+  placeholder: 'Which subscription do you want?'
+  options:
+    - key: monthly
+      value: Monthly
 ```
 
 **Translation File**
@@ -558,6 +560,7 @@ tabs:
     "Subscription": "Abo",
     "Choose your subscription below": "Wähle dein Abo",
     "Which subscription do you want?": "Welches Abo möchtest du?",
+    "Monthly": "Monatlich"
 }
 ```
 

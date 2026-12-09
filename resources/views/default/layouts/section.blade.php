@@ -1,5 +1,5 @@
 <section
-    x-show="showSection('{{ $section->handle() }}')"
+    x-show="showSection({{ $section->number() }})"
     wire:key="{{ $section->id() }}"
     class="flex flex-col gap-y-8"
 

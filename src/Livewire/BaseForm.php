@@ -3,8 +3,8 @@
 namespace Aerni\LivewireForms\Livewire;
 
 use Aerni\LivewireForms\Facades\ViewManager;
-use Aerni\LivewireForms\Fields\Assets;
 use Aerni\LivewireForms\Fields\Captcha;
+use Aerni\LivewireForms\Fields\Upload;
 use Aerni\LivewireForms\Livewire\Concerns\SubmitsForm;
 use Aerni\LivewireForms\Livewire\Concerns\WithFields;
 use Aerni\LivewireForms\Livewire\Concerns\WithForm;
@@ -36,7 +36,7 @@ class BaseForm extends Component
 
     public function render(): View
     {
-        return view(ViewManager::viewPath($this->view), [
+        return view(ViewManager::formViewPath($this->view), [
             'step' => $this->currentStep(),
         ]);
     }
@@ -47,7 +47,7 @@ class BaseForm extends Component
         $styles = collect();
         $scripts = collect(['/vendor/livewire-forms/js/form.js']);
 
-        if ($this->fields->contains(fn ($field) => $field instanceof Assets)) {
+        if ($this->fields->contains(fn ($field) => $field instanceof Upload)) {
             $styles->push('/vendor/livewire-forms/css/filepond.css');
             $scripts->push('/vendor/livewire-forms/js/filepond.js');
         }

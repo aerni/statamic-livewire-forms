@@ -4,6 +4,7 @@ namespace Aerni\LivewireForms\Fields;
 
 use Aerni\LivewireForms\Fields\Concerns\HandlesProperties;
 use Aerni\LivewireForms\Fields\Concerns\WithDefaultProperties;
+use Aerni\LivewireForms\Form\Section;
 use Illuminate\Contracts\Support\Arrayable;
 use Livewire\Livewire;
 use Statamic\Fields\Field as FormField;
@@ -15,7 +16,7 @@ abstract class Field implements Arrayable
     use HandlesProperties;
     use WithDefaultProperties;
 
-    public mixed $value = null;
+    protected mixed $value = null;
 
     public function __construct(protected FormField $field)
     {
@@ -32,15 +33,10 @@ abstract class Field implements Arrayable
         return [$this->key => $this->display];
     }
 
-    public function process(): mixed
-    {
-        return $this->field->setValue($this->value)->process()->value();
-    }
-
     public function value(mixed $value = null): mixed
     {
         return $this->fluentlyGetOrSet('value')
-            ->getter(fn ($value) => $value ?? $this->default)
+            ->getter(fn ($value) => $this->normalizeValue($value ?? $this->default))
             ->args(func_get_args());
     }
 
@@ -51,21 +47,36 @@ abstract class Field implements Arrayable
         return $this;
     }
 
-    public function section(): ?string
+    public function path(): string
     {
-        return Livewire::current()->sections()
-            ->firstWhere(fn ($section) => $section->fields()->has($this->handle))
-            ?->handle(); /* The honeypot field doesn't have a section, which is why this will return */
+        return implode('.', $this->field->handlePath());
     }
 
     public function toArray(): array
     {
         return [
             'handle' => $this->field->handle(),
-            'section' => $this->section(),
+            'sectionNumber' => $this->sectionNumber(),
             'config' => $this->field->config(),
             'properties' => $this->properties(),
             'value' => $this->value(),
         ];
+    }
+
+    protected function hiddenProperty(): bool
+    {
+        return $this->type === 'hidden' || $this->field->get('hidden');
+    }
+
+    protected function sectionNumber(): ?int
+    {
+        return Livewire::current()->sections
+            ->firstWhere(fn (Section $section) => in_array($this->handle, $section->fields, true))
+            ?->number(); // Nullable because the honeypot is added outside the blueprint, so it has no section number.
+    }
+
+    protected function normalizeValue(mixed $value): mixed
+    {
+        return $value;
     }
 }

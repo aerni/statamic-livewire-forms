@@ -4,28 +4,48 @@ namespace Aerni\LivewireForms\Form;
 
 use Aerni\LivewireForms\Enums\StepStatus;
 use Aerni\LivewireForms\Fields\Field;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Statamic\Fields\Tab;
 
 class Step
 {
+    public StepStatus $status = StepStatus::Next;
+
     public function __construct(
-        public StepStatus $status,
         protected int $number,
-        protected array $fields,
+        protected Collection $sections,
         protected ?string $display,
         protected ?string $instructions,
     ) {}
 
+    public static function fromPage(Tab $page, int $number, Collection $sections): self
+    {
+        return new self(
+            number: $number,
+            sections: $sections,
+            display: $page->display(),
+            instructions: $page->instructions(),
+        );
+    }
+
+    public static function fromSection(Section $section): self
+    {
+        return new self(
+            number: $section->number(),
+            sections: collect([$section]),
+            display: $section->display,
+            instructions: null,
+        );
+    }
+
     public function number(): int
     {
         return $this->number;
-    }
-
-    public function handle(): string
-    {
-        return Str::snake($this->display ?? $this->number);
     }
 
     public function id(): string
@@ -45,9 +65,14 @@ class Step
 
     public function fields(): Collection
     {
-        return Livewire::current()->fields
-            ->intersectByKeys(array_flip($this->fields))
-            ->filter(fn ($field) => ! $field->hidden);
+        return $this->sections
+            ->map(fn (Section $section) => $section->fields())
+            ->collapseWithKeys();
+    }
+
+    public function sections(): Collection
+    {
+        return $this->sections;
     }
 
     public function isPrevious(): bool
@@ -84,8 +109,9 @@ class Step
 
     public function resetErrorBag(): void
     {
-        Livewire::current()
-            ->resetStepErrorBag($this->fields()->map->key()->values()->all());
+        $component = Livewire::current();
+
+        $component->resetStepErrorBag($this->errorKeys($component->getErrorBag()));
     }
 
     public function validate(): void
@@ -94,13 +120,44 @@ class Step
             ->mapWithKeys(fn (Field $field) => $field->rules())
             ->toArray();
 
-        Livewire::current()->validate($rules);
+        if (empty($rules)) {
+            return;
+        }
 
-        /*
-        * The error bag is reset when the validation of a step passes.
-        * This leads to error messages of other steps being reset as well.
-        * To prevent this, we restore the previous error bag.
-        */
-        $this->resetErrorBag();
+        $component = Livewire::current();
+        // Keep the same error bag to preserve errors from other steps while
+        // letting validation remove any that no longer apply.
+        $previousErrors = $component->getErrorBag();
+
+        try {
+            $component->validate($rules);
+        } catch (ValidationException $exception) {
+            $errors = $exception->validator->errors();
+            $unrelatedErrors = $this->errorsToPreserve($previousErrors);
+            $errors->merge(Arr::except($unrelatedErrors, $errors->keys()));
+
+            throw $exception;
+        }
+
+        // Livewire clears all errors on success, so restore the errors from other steps.
+        $component->setErrorBag($this->errorsToPreserve($previousErrors));
+    }
+
+    /**
+     * Keep errors from other steps and form-level errors because validating
+     * this step can replace the entire error bag.
+     */
+    private function errorsToPreserve(MessageBag $errors): array
+    {
+        return Arr::except($errors->getMessages(), $this->errorKeys($errors));
+    }
+
+    private function errorKeys(MessageBag $errors): array
+    {
+        $patterns = $this->fields()->flatMap(fn (Field $field) => [$field->key, "{$field->key}.*"]);
+
+        return collect($errors->keys())
+            ->filter(fn (string $key) => Str::is($patterns, $key))
+            ->all();
     }
 }

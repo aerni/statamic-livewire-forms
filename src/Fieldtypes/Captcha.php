@@ -6,17 +6,11 @@ use Statamic\Fields\Fieldtype;
 
 class Captcha extends Fieldtype
 {
-    protected $localizable = false;
-
-    protected $defaultable = false;
-
     protected $selectable = false;
 
-    protected $selectableInForms = true;
+    protected $component = 'toggle';
 
     protected $rules = ['required', 'captcha'];
-
-    protected $icon = 'lock';
 
     public function process($data)
     {
