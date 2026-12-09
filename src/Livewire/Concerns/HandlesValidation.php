@@ -115,7 +115,9 @@ trait HandlesValidation
     {
         Arr::forget($this->stepErrors, $keys);
 
-        $this->setErrorBag($this->stepErrors);
+        $errors = $this->getErrorBag()->getMessages() + $this->stepErrors;
+
+        $this->setErrorBag(Arr::except($errors, $keys));
     }
 
     protected function rules(): array

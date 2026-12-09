@@ -5,6 +5,7 @@ namespace Aerni\LivewireForms\Form;
 use Aerni\LivewireForms\Enums\StepStatus;
 use Aerni\LivewireForms\Fields\Field;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Statamic\Fields\Tab;
 
@@ -105,8 +106,12 @@ class Step
 
     public function resetErrorBag(): void
     {
-        Livewire::current()
-            ->resetStepErrorBag($this->fields()->map->key()->values()->all());
+        $component = Livewire::current();
+        $errors = $component->getErrorBag()->getMessages() + $component->stepErrors;
+        $patterns = $this->fields()->flatMap(fn (Field $field) => [$field->key, "{$field->key}.*"])->all();
+        $keys = array_filter(array_keys($errors), fn (string $key) => Str::is($patterns, $key));
+
+        $component->resetStepErrorBag($keys);
     }
 
     public function validate(): void

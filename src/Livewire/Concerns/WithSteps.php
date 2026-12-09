@@ -133,8 +133,14 @@ trait WithSteps
             return;
         }
 
-        if ($this->steps->get($step)->isNext()) {
+        $target = $this->steps->get($step);
+
+        if ($target->isNext()) {
             $this->currentStep()->validate();
+        }
+
+        if ($target->isPrevious()) {
+            $this->currentStep()->resetErrorBag();
         }
 
         $this->currentStep = $step;

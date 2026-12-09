@@ -676,6 +676,55 @@ it('clears a hidden group child error and keeps visible child errors in a wizard
         ->assertHasErrors('fields.details.value.name');
 })->with(['section-based' => [false], 'Forms Pro' => [true]]);
 
+it('clears the departed step errors on backward navigation while preserving its values', function (bool $formsPro, string $action, array $arguments) {
+    Composer::shouldReceive('isInstalled')->with('statamic/forms-pro')->andReturn($formsPro);
+
+    Form::make('wizard')->set('type', 'wizard')->formFields(['pages' => [
+        ['id' => 'account', 'sections' => [['fields' => [
+            ['handle' => 'name', 'field' => ['type' => 'short_answer', 'validate' => 'required']],
+        ]]]],
+        ['id' => 'details', 'show_previous_button' => true, 'sections' => [['fields' => [
+            ['handle' => 'category', 'field' => ['type' => 'short_answer', 'validate' => 'required']],
+            ['handle' => 'details', 'field' => ['type' => 'group', 'fields' => [
+                ['handle' => 'experience', 'field' => ['type' => 'short_answer', 'validate' => 'required']],
+                ['handle' => 'note', 'field' => ['type' => 'short_answer']],
+            ]]],
+        ]]]],
+        ['id' => 'confirmation', 'sections' => [['fields' => [
+            ['handle' => 'reason', 'field' => ['type' => 'short_answer']],
+        ]]]],
+    ]])->save();
+
+    $errors = ['fields.category.value' => 'required', 'fields.details.value.experience' => 'required'];
+
+    Livewire::test(BaseForm::class, ['handle' => 'wizard'])
+        ->set('submittableFields', ['name' => true, 'category' => true, 'details' => ['experience' => true, 'note' => true], 'reason' => true, 'honeypot' => true])
+        ->call('showStep', 2)
+        ->assertHasErrors(['fields.name.value' => 'required'])
+        ->assertSet('currentStep', 1)
+        ->set('fields.name.value', 'Ada')
+        ->call('showStep', 2)
+        ->assertSet('currentStep', 2)
+        ->set('fields.details.value.note', 'Keep this note')
+        ->call('nextStep')
+        ->assertHasErrors($errors)
+        ->call($action, ...$arguments)
+        ->assertSet('currentStep', 1)
+        ->assertHasNoErrors()
+        ->assertSet('stepErrors', [])
+        ->call('nextStep')
+        ->assertSet('currentStep', 2)
+        ->assertSet('fields.details.value.note', 'Keep this note')
+        ->assertHasNoErrors()
+        ->call('nextStep')
+        ->assertHasErrors($errors);
+})->with([
+    'section wizard Back button' => [false, 'previousStep', []],
+    'section wizard step title' => [false, 'showStep', [1]],
+    'Forms Pro Previous button' => [true, 'previousStep', []],
+    'Forms Pro step title' => [true, 'showStep', [1]],
+]);
+
 it('uses a basic form for a single Forms Pro page and honors manual types without Forms Pro', function (bool $formsPro, ?string $type, ?string $override = null) {
     Composer::shouldReceive('isInstalled')->with('statamic/forms-pro')->andReturn($formsPro);
 
