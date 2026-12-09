@@ -19,7 +19,7 @@
                     @if($step->hasErrors())
                         text-red-600
                     @else
-                        {{ $step->isCurrent() ? 'text-indigo-600' : 'text-gray-400 hover:text-indigo-400' }}
+                        {{ $step->isCurrent() ? 'text-indigo-600' : 'text-gray-400 enabled:hover:text-indigo-400' }}
                     @endif
                 "
                 @if($this->canNavigateToStep($step->number()))
