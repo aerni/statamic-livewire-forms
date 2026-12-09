@@ -452,7 +452,7 @@ Lastly, we need to render our new `ContactForm` component in the template.
 
 Add validation rules to a field in the Forms builder.
 
-Use the other field’s handle in a rule that depends on its value. Statamic checks this rule on submission.
+When a validation rule depends on another field, refer to that field by its handle.
 
 ```yaml
 validate:

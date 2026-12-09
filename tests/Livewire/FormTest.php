@@ -3,6 +3,7 @@
 use Aerni\LivewireForms\Facades\ViewManager;
 use Aerni\LivewireForms\Livewire\BaseForm;
 use Aerni\LivewireForms\Livewire\DynamicForm;
+use Facades\Statamic\Console\Processes\Composer;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Validation\ValidationException;
@@ -103,6 +104,62 @@ it('flashes and persists a submission on successful submit', function () {
     expect(session('_flash.new'))->toContain('submission');
     expect(StatamicForm::find('contact')->submissions())->toHaveCount(1);
 });
+
+it('validates blueprint rules that reference other fields', function (string $type, bool $formsPro) {
+    Composer::shouldReceive('isInstalled')->with('statamic/forms-pro')->andReturn($formsPro);
+
+    $contact = ['fields' => [
+        ['handle' => 'contact_method', 'field' => ['type' => 'short_answer']],
+        ['handle' => 'contact', 'field' => ['type' => 'group', 'fields' => [
+            ['handle' => 'email', 'field' => ['type' => 'email']],
+        ]]],
+        ['handle' => 'email_confirmation', 'field' => ['type' => 'email', 'validate' => [
+            'required_if:contact_method,email',
+            'same:contact.email',
+        ]]],
+    ]];
+    $finish = ['fields' => [['handle' => 'note', 'field' => ['type' => 'short_answer']]]];
+
+    StatamicForm::make('grouped')->set('type', $type)->formFields($formsPro
+        ? ['pages' => [['id' => 'contact', 'sections' => [$contact]], ['id' => 'finish', 'sections' => [$finish]]]]
+        : ['sections' => [$contact, $finish]])->save();
+
+    $action = $type === 'wizard' ? 'nextStep' : 'submit';
+    $form = Livewire::test(BaseForm::class, ['handle' => 'grouped'])
+        ->assertSet('type', $type)
+        ->set('submittableFields', [
+            'contact_method' => true,
+            'contact' => ['email' => true],
+            'email_confirmation' => true,
+            'note' => true,
+            'honeypot' => true,
+        ])
+        ->set('fields.contact_method.value', 'email')
+        ->set('fields.contact.value.email', 'ada@example.com')
+        ->call($action)
+        ->assertHasErrors(['fields.email_confirmation.value' => 'required_if'])
+        ->set('fields.email_confirmation.value', 'different@example.com')
+        ->call($action)
+        ->assertHasErrors(['fields.email_confirmation.value' => 'same'])
+        ->set('fields.email_confirmation.value', 'ada@example.com');
+
+    if ($type === 'wizard') {
+        $form->assertSet('currentStep', 1)
+            ->call('nextStep')
+            ->assertHasNoErrors()
+            ->assertSet('currentStep', 2);
+    }
+
+    $form->call('submit')
+        ->assertHasNoErrors()
+        ->assertSee('The form was successfully submitted!');
+
+    expect(StatamicForm::find('grouped')->submissions()->first()->get('email_confirmation'))->toBe('ada@example.com');
+})->with([
+    'basic' => ['basic', false],
+    'section-based wizard' => ['wizard', false],
+    'Forms Pro wizard' => ['wizard', true],
+]);
 
 it('flashes the submission when FormSubmitted returns false without persisting it', function () {
     Event::listen(FormSubmitted::class, fn () => false);
