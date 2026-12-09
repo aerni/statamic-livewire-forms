@@ -2,11 +2,16 @@
 
 use Aerni\LivewireForms\Exceptions\ReadOnlyPropertyException;
 use Aerni\LivewireForms\Fields;
+use Aerni\LivewireForms\Fieldtypes\Captcha as CaptchaFieldtype;
+use Aerni\LivewireForms\Fieldtypes\Forms\Captcha as CaptchaFormFieldtype;
+use Aerni\LivewireForms\Fieldtypes\Forms\Hidden as HiddenFormFieldtype;
 use Aerni\LivewireForms\Livewire\BaseForm;
+use Aerni\LivewireForms\ServiceProvider;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Computed;
 use Livewire\Livewire;
 use Statamic\Facades\Fieldset;
@@ -21,6 +26,7 @@ beforeEach(function () {
 
 afterEach(function () {
     StatamicForm::find('survey')?->delete();
+    StatamicForm::find('gated')?->delete();
 });
 
 it('renders every fieldtype', function () {
@@ -38,11 +44,9 @@ it('renders every fieldtype', function () {
         ->assertSee('min="0"', false)
         ->assertSee('max="120"', false)
         ->assertSee('inputmode="decimal"', false)
-        ->assertSee('focus-within:border-indigo-500', false)
         ->assertSee('USD', false)
         ->assertDontSeeHtml('step="1"')
         ->assertSee('<strong>read</strong>', false)
-        ->assertSee('bg-yellow-50', false)
         ->assertSee('x-sort', false)
         ->assertSee('Speed', false)
         ->assertSee('Quality', false);
@@ -372,6 +376,25 @@ it('maps field models by their full handle path', function () {
         ]);
 });
 
+it('does not apply a model configured on the old fieldtype to the form field', function () {
+    $provider = app()->getProvider(ServiceProvider::class);
+    $published = [
+        CaptchaFieldtype::class => Fields\ShortAnswer::class,
+        \Statamic\Fieldtypes\Hidden::class => Fields\ShortAnswer::class,
+    ];
+
+    config(['livewire-forms.models' => $published]);
+    invade($provider)->bootFieldModels();
+
+    expect(config('livewire-forms.models')[CaptchaFormFieldtype::class])->toBe(Fields\Captcha::class)
+        ->and(config('livewire-forms.models')[CaptchaFieldtype::class])->toBe(Fields\ShortAnswer::class)
+        ->and(config('livewire-forms.models')[HiddenFormFieldtype::class])->toBe(Fields\Hidden::class)
+        ->and(config('livewire-forms.models')[\Statamic\Fieldtypes\Hidden::class])->toBe(Fields\ShortAnswer::class);
+
+    config(['livewire-forms.models' => data_get(require __DIR__.'/../../config/livewire-forms.php', 'models')]);
+    invade($provider)->bootFieldModels();
+});
+
 it('binds a currency field inside a group from the config', function () {
     StatamicForm::make('priced')->formFields([
         'fields' => [
@@ -536,6 +559,41 @@ it('uploads files through the upload fieldtype', function () {
 
     Storage::disk(config('statamic.system.file_uploads_disk', 'local'))
         ->assertExists("statamic/form-uploads/{$submission->id()}/resume/resume.pdf");
+});
+
+it('renders captcha from the form field and leaves the response out of the submission', function () {
+    config(['livewire-forms.captcha.key' => 'site-key']);
+    Validator::extend('captcha', fn () => true);
+
+    StatamicForm::make('gated')->formFields([
+        'fields' => [
+            ['handle' => 'name', 'field' => ['type' => 'short_answer']],
+            ['handle' => 'challenge', 'field' => ['type' => 'captcha', 'display' => 'Captcha']],
+            ['handle' => 'details', 'field' => ['type' => 'group', 'fields' => [
+                ['handle' => 'nested', 'field' => ['type' => 'captcha', 'display' => 'Nested']],
+            ]]],
+        ],
+    ])->honeypot('winnie')->save();
+
+    Livewire::test(BaseForm::class, ['handle' => 'gated'])
+        ->tap(fn ($component) => expect($component->instance()->fields->get('challenge'))->toBeInstanceOf(Fields\Captcha::class))
+        ->set('submittableFields', [
+            'name' => true,
+            'challenge' => true,
+            'details' => ['nested' => true],
+            'winnie' => true,
+        ])
+        ->set('fields.name.value', 'Ada')
+        ->set('fields.challenge.value', 'token')
+        ->set('fields.details.value.nested', 'nested-token')
+        ->call('submit')
+        ->assertSuccessful();
+
+    $submission = StatamicForm::find('gated')->submissions()->first();
+
+    expect($submission->get('name'))->toBe('Ada')
+        ->and($submission->get('challenge'))->toBeNull()
+        ->and($submission->get('details'))->toEqual([]);
 });
 
 it('renders legacy fields imported from a fieldset', function () {

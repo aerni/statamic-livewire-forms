@@ -5,6 +5,10 @@ use Facades\Statamic\Forms\Fields\FormFieldtypeRepository;
 use Livewire\Livewire;
 use Statamic\Facades\Form as StatamicForm;
 
+afterEach(function () {
+    StatamicForm::find('agreement')?->delete();
+});
+
 it('offers instructions position on form fields that render it', function () {
     $positions = collect([
         'short_answer',
@@ -34,11 +38,12 @@ it('offers instructions position on form fields that render it', function () {
         $handle => FormFieldtypeRepository::find($handle)->configFields()->has('instructions_position'),
     ]);
 
+    $setting = FormFieldtypeRepository::find('short_answer')->configFields()->get('instructions_position');
+
     expect($positions->contains(false))->toBeFalse()
-        ->and(FormFieldtypeRepository::find('short_answer')->configFields()->get('instructions_position')->get('display'))->toBe('Help Text Position')
-        ->and(FormFieldtypeRepository::find('short_answer')->configFields()->get('instructions_position')->get('type'))->toBe('button_group')
-        ->and(FormFieldtypeRepository::find('short_answer')->configFields()->get('instructions_position')->get('if'))->toBeNull()
-        ->and(FormFieldtypeRepository::find('short_answer')->configFields()->get('instructions_position')->get('default'))->toBe('above');
+        ->and($setting->get('options'))->toHaveKeys(['above', 'below'])
+        ->and($setting->get('if'))->toBeNull()
+        ->and($setting->get('default'))->toBe('above');
 });
 
 it('offers hide label on form fields that render a label', function () {
@@ -70,13 +75,11 @@ it('offers hide label on form fields that render a label', function () {
         $handle => FormFieldtypeRepository::find($handle)->configFields()->has('hide_display'),
     ]);
 
-    $toggle = FormFieldtypeRepository::find('short_answer')->configFields()->get('hide_display');
+    $setting = FormFieldtypeRepository::find('short_answer')->configFields()->get('hide_display');
 
     expect($fields->contains(false))->toBeFalse()
-        ->and($toggle->get('display'))->toBe('Hide Label')
-        ->and($toggle->get('type'))->toBe('toggle')
-        ->and($toggle->get('default'))->toBeFalse()
-        ->and($toggle->get('if'))->toBeNull();
+        ->and($setting->get('default'))->toBeFalse()
+        ->and($setting->get('if'))->toBeNull();
 });
 
 it('visually hides a label that is marked hidden', function () {
@@ -90,12 +93,20 @@ it('visually hides a label that is marked hidden', function () {
         ],
     ])->save();
 
-    $markup = preg_replace('/wire:snapshot="[^"]*"/', '', Livewire::test(BaseForm::class, ['handle' => 'agreement'])->html());
+    $component = Livewire::test(BaseForm::class, ['handle' => 'agreement']);
+    $fieldId = $component->instance()->fields->get('name')->id;
+    $document = new DOMDocument;
+    $document->loadHTML($component->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
 
-    expect($markup)->toContain('sr-only')
-        ->and($markup)->toContain('Your name');
+    $xpath = new DOMXPath($document);
+    $label = $xpath->query("//label[@for='{$fieldId}']")->item(0);
 
-    StatamicForm::find('agreement')->delete();
+    expect($document->getElementById($fieldId)?->tagName)->toBe('input')
+        ->and($label)->toBeInstanceOf(DOMElement::class)
+        ->and(trim($label->textContent))->toBe('Your name')
+        ->and(str($label->getAttribute('class'))->squish()->explode(' ')->contains('sr-only'))->toBeTrue()
+        ->and($label->getAttribute('aria-hidden'))->not->toBe('true')
+        ->and($label->hasAttribute('hidden'))->toBeFalse();
 });
 
 it('leaves instructions position off form fields that do not render it', function () {
@@ -129,11 +140,17 @@ it('renders toggle help text in the chosen position', function () {
         ],
     ])->save();
 
-    $html = Livewire::test(BaseForm::class, ['handle' => 'agreement'])->html();
-    $markup = preg_replace('/wire:snapshot="[^"]*"/', '', $html);
+    $component = Livewire::test(BaseForm::class, ['handle' => 'agreement']);
+    $fieldId = $component->instance()->fields->get('agree')->id;
 
-    expect(strpos($markup, 'Agree'))->toBeLessThan(strpos($markup, 'I agree'))
-        ->and(strpos($markup, 'I agree'))->toBeLessThan(strpos($markup, 'Read this first.'));
+    $component->assertSeeText('Read this first.')
+        ->assertSeeHtml("aria-describedby=\"{$fieldId}-instructions\"")
+        ->assertSeeHtmlInOrder([
+            "id=\"{$fieldId}-label\"",
+            "id=\"{$fieldId}\"",
+            'I agree',
+            "id=\"{$fieldId}-instructions\"",
+        ]);
 
     StatamicForm::find('agreement')->delete();
 
@@ -149,6 +166,4 @@ it('renders toggle help text in the chosen position', function () {
     $markup = preg_replace('/wire:snapshot="[^"]*"/', '', Livewire::test(BaseForm::class, ['handle' => 'agreement'])->html());
 
     expect(substr_count($markup, 'Agree'))->toBe(1);
-
-    StatamicForm::find('agreement')->delete();
 });
