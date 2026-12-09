@@ -4,8 +4,11 @@ namespace Aerni\LivewireForms\Form;
 
 use Aerni\LivewireForms\Enums\StepStatus;
 use Aerni\LivewireForms\Fields\Field;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\MessageBag;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Statamic\Fields\Tab;
 
@@ -107,11 +110,8 @@ class Step
     public function resetErrorBag(): void
     {
         $component = Livewire::current();
-        $errors = $component->getErrorBag()->getMessages() + $component->stepErrors;
-        $patterns = $this->fields()->flatMap(fn (Field $field) => [$field->key, "{$field->key}.*"])->all();
-        $keys = array_filter(array_keys($errors), fn (string $key) => Str::is($patterns, $key));
 
-        $component->resetStepErrorBag($keys);
+        $component->resetStepErrorBag($this->errorKeys($component->getErrorBag()));
     }
 
     public function validate(): void
@@ -124,13 +124,40 @@ class Step
             return;
         }
 
-        Livewire::current()->validate($rules);
+        $component = Livewire::current();
+        // Keep the same error bag to preserve errors from other steps while
+        // letting validation remove any that no longer apply.
+        $previousErrors = $component->getErrorBag();
 
-        /*
-        * The error bag is reset when the validation of a step passes.
-        * This leads to error messages of other steps being reset as well.
-        * To prevent this, we restore the previous error bag.
-        */
-        $this->resetErrorBag();
+        try {
+            $component->validate($rules);
+        } catch (ValidationException $exception) {
+            $errors = $exception->validator->errors();
+            $unrelatedErrors = $this->errorsToPreserve($previousErrors);
+            $errors->merge(Arr::except($unrelatedErrors, $errors->keys()));
+
+            throw $exception;
+        }
+
+        // Livewire clears all errors on success, so restore the errors from other steps.
+        $component->setErrorBag($this->errorsToPreserve($previousErrors));
+    }
+
+    /**
+     * Keep errors from other steps and form-level errors because validating
+     * this step can replace the entire error bag.
+     */
+    private function errorsToPreserve(MessageBag $errors): array
+    {
+        return Arr::except($errors->getMessages(), $this->errorKeys($errors));
+    }
+
+    private function errorKeys(MessageBag $errors): array
+    {
+        $patterns = $this->fields()->flatMap(fn (Field $field) => [$field->key, "{$field->key}.*"]);
+
+        return collect($errors->keys())
+            ->filter(fn (string $key) => Str::is($patterns, $key))
+            ->all();
     }
 }

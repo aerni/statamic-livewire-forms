@@ -5,8 +5,11 @@ use Aerni\LivewireForms\Livewire\BaseForm;
 use Aerni\LivewireForms\Livewire\DynamicForm;
 use Aerni\LivewireForms\ServiceProvider;
 use Facades\Statamic\Console\Processes\Composer;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
+use Statamic\Events\FormSubmitted;
 use Statamic\Facades\Form;
 
 beforeEach(function () {
@@ -711,7 +714,6 @@ it('clears the departed step errors on backward navigation while preserving its 
         ->call($action, ...$arguments)
         ->assertSet('currentStep', 1)
         ->assertHasNoErrors()
-        ->assertSet('stepErrors', [])
         ->call('nextStep')
         ->assertSet('currentStep', 2)
         ->assertSet('fields.details.value.note', 'Keep this note')
@@ -724,6 +726,51 @@ it('clears the departed step errors on backward navigation while preserving its 
     'Forms Pro Previous button' => [true, 'previousStep', []],
     'Forms Pro step title' => [true, 'showStep', [1]],
 ]);
+
+it('keeps errors from other steps when Next fails or passes', function (bool $formsPro) {
+    Composer::shouldReceive('isInstalled')->with('statamic/forms-pro')->andReturn($formsPro);
+
+    Form::make('wizard')->set('type', 'wizard')->formFields(['pages' => [
+        ['id' => 'account', 'sections' => [['fields' => [
+            ['handle' => 'name', 'field' => ['type' => 'short_answer', 'validate' => 'min:2']],
+        ]]]],
+        ['id' => 'contact', 'sections' => [['fields' => [
+            ['handle' => 'email', 'field' => ['type' => 'email']],
+        ]]]],
+        ['id' => 'confirmation', 'sections' => [['fields' => [
+            ['handle' => 'note', 'field' => ['type' => 'short_answer']],
+        ]]]],
+    ]])->save();
+
+    Event::listen(FormSubmitted::class, function (FormSubmitted $event): void {
+        if ($event->submission->form()->handle() === 'wizard') {
+            throw ValidationException::withMessages([
+                'name' => 'Choose a different name.',
+                'email' => 'Choose a different email.',
+            ]);
+        }
+    });
+
+    Livewire::test(BaseForm::class, ['handle' => 'wizard'])
+        ->set('submittableFields', ['name' => true, 'email' => true, 'note' => true, 'honeypot' => true])
+        ->set('fields.name.value', 'Ada')
+        ->call('nextStep')
+        ->call('nextStep')
+        ->call('submit')
+        ->assertHasErrors(['fields.name.value', 'fields.email.value'])
+        ->call('showStep', 1)
+        ->set('fields.name.value', 'A')
+        ->call('nextStep')
+        ->assertSet('currentStep', 1)
+        ->assertHasErrors(['fields.name.value' => 'min', 'fields.email.value'])
+        ->set('fields.name.value', 'Ada')
+        ->call('nextStep')
+        ->assertSet('currentStep', 2)
+        ->assertHasNoErrors('fields.name.value')
+        ->assertHasErrors('fields.email.value')
+        ->set('submittableFields.email', false)
+        ->assertHasNoErrors('fields.email.value');
+})->with(['section-based' => [false], 'Forms Pro' => [true]]);
 
 it('uses a basic form for a single Forms Pro page and honors manual types without Forms Pro', function (bool $formsPro, ?string $type, ?string $override = null) {
     Composer::shouldReceive('isInstalled')->with('statamic/forms-pro')->andReturn($formsPro);

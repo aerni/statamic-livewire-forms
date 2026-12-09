@@ -40,17 +40,7 @@ trait WithFields
          * validateOnly can clear that specific error. We only strip a trailing numeric index, which
          * also handles checkboxes nested inside grids ("items.value.0.options.1" → "items.value.0.options").
          */
-        $key = $this->realtimeValidationKey($key);
-
-        $this->validateOnly($key);
-
-        /**
-         * Explicitly forget the errors of this field after validation has passed
-         * so that we don't restore them in some edge case scenarios.
-         */
-        if ($this->isWizardForm()) {
-            $this->resetStepErrorBag($key);
-        }
+        $this->validateOnly($this->realtimeValidationKey($key));
     }
 
     protected function realtimeValidationKey(string $key): string
