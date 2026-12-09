@@ -566,47 +566,75 @@ it('hides empty groups and keeps hidden group values in a section wizard', funct
     expect(Form::find('wizard')->submissions()->first()->get('metadata'))->toBe(['source' => 'newsletter']);
 });
 
-it('skips validation for hidden section steps and honors sometimes on visible steps', function () {
+it('honors field rules and always_save on skipped section steps', function (bool $usesSometimes) {
     Composer::shouldReceive('isInstalled')->with('statamic/forms-pro')->andReturn(false);
 
     $sections = [
         ['fields' => [['handle' => 'name', 'field' => ['type' => 'short_answer', 'validate' => 'required']]]],
-        ['fields' => [['handle' => 'experience', 'field' => ['type' => 'short_answer', 'validate' => 'required']]]],
+        ['fields' => [
+            ['handle' => 'experience', 'field' => [
+                'type' => 'short_answer',
+                'validate' => $usesSometimes ? ['sometimes', 'required'] : ['required'],
+                'if' => ['name' => 'equals Company'],
+            ]],
+            ['handle' => 'source', 'field' => [
+                'type' => 'short_answer',
+                'default' => 'newsletter',
+                'always_save' => true,
+                'if' => ['name' => 'equals Company'],
+            ]],
+        ]],
         ['fields' => [
             ['handle' => 'reason', 'field' => ['type' => 'long_answer', 'validate' => 'required']],
-            ['handle' => 'referral', 'field' => ['type' => 'short_answer', 'validate' => ['sometimes', 'required']]],
+            ['handle' => 'referral', 'field' => [
+                'type' => 'short_answer',
+                'validate' => ['sometimes', 'required'],
+                'if' => ['name' => 'equals Referred'],
+            ]],
         ]],
         ['fields' => [['handle' => 'campaign', 'field' => ['type' => 'hidden', 'default' => 'spring']]]],
     ];
 
     Form::make('wizard')->set('type', 'wizard')->formFields(['sections' => $sections])->save();
 
-    Livewire::test(BaseForm::class, ['handle' => 'wizard'])
-        ->set('submittableFields', ['name' => true, 'experience' => false, 'reason' => true, 'referral' => false, 'campaign' => true, 'honeypot' => true])
+    $wizard = Livewire::test(BaseForm::class, ['handle' => 'wizard'])
+        ->set('submittableFields', [
+            'name' => true,
+            'experience' => false,
+            'source' => true,
+            'reason' => true,
+            'referral' => false,
+            'campaign' => true,
+            'honeypot' => true,
+        ])
         ->set('fields.name.value', 'Ada')
         ->set('fields.reason.value', 'Registration')
-        ->call('submit')
-        ->assertHasErrors(['fields.experience.value' => 'required'])
-        ->assertHasNoErrors('fields.referral.value')
         ->set('sectionStepVisibility', [1 => true, 2 => false, 3 => true, 4 => false])
-        ->assertHasNoErrors()
-        ->set('fields.experience.value', null)
-        ->assertHasNoErrors()
         ->call('nextStep')
         ->assertSet('currentStep', 3)
         ->assertDontSeeHtml('wire:click="nextStep"')
         ->call('submit')
-        ->assertHasNoErrors()
-        ->assertSee('The form was successfully submitted!');
+        ->assertHasNoErrors('fields.referral.value');
+
+    if (! $usesSometimes) {
+        $wizard->assertHasErrors(['fields.experience.value' => 'required']);
+
+        expect(Form::find('wizard')->submissions())->toHaveCount(0);
+
+        return;
+    }
+
+    $wizard->assertHasNoErrors()->assertSee('The form was successfully submitted!');
 
     $submission = Form::find('wizard')->submissions()->first();
 
     expect($submission->get('name'))->toBe('Ada')
         ->and($submission->get('reason'))->toBe('Registration')
+        ->and($submission->get('source'))->toBe('newsletter')
         ->and($submission->get('campaign'))->toBe('spring')
-        ->and($submission->data()->has('experience'))->toBeFalse()
+        ->and($submission->get('experience'))->toBeNull()
         ->and($submission->get('referral'))->toBeNull();
-});
+})->with(['sometimes' => [true], 'required only' => [false]]);
 
 it('skips hidden field validation when a field update and submission share a request', function () {
     Composer::shouldReceive('isInstalled')->with('statamic/forms-pro')->andReturn(true);

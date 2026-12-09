@@ -12,12 +12,11 @@ trait HandlesValues
     public array $submittableFields = [];
 
     /**
-     * Include all fields for a basic form. For a wizard, include active steps,
-     * steps containing only permanently hidden fields, and the honeypot.
+     * Limit validation and submission to the active path for Forms Pro wizards.
      */
     protected function fieldsInSubmissionScope(): Collection
     {
-        if (! $this->isWizardForm()) {
+        if (! $this->usesFormPages) {
             return $this->fields;
         }
 
