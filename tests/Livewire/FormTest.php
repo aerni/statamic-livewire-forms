@@ -2,11 +2,14 @@
 
 use Aerni\LivewireForms\Livewire\BaseForm;
 use Aerni\LivewireForms\Livewire\DynamicForm;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
 use Statamic\Events\FormSubmitted;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Form as StatamicForm;
+use Statamic\Facades\Site;
+use Statamic\Forms\SendEmails;
 
 beforeEach(function () {
     Blueprint::makeFromFields([
@@ -65,6 +68,47 @@ it('flashes the submission when FormSubmitted returns false without persisting i
 
     expect(session('_flash.new'))->toContain('submission');
     expect(StatamicForm::find('contact')->submissions())->toHaveCount(0);
+});
+
+it('sends the emails using the current site when the referrer matches no site', function (?string $referrer) {
+    Bus::fake(SendEmails::class);
+
+    Site::setSites([
+        'german' => ['name' => 'Deutsch', 'url' => 'http://localhost/de', 'locale' => 'de_CH'],
+        'french' => ['name' => 'Français', 'url' => 'http://localhost/fr', 'locale' => 'fr_FR'],
+    ]);
+    Site::setCurrent('french');
+
+    if ($referrer) {
+        session()->put('_previous.url', $referrer);
+    }
+
+    filledContactForm()->call('submit')->assertSuccessful()->assertHasNoErrors();
+
+    expect(StatamicForm::find('contact')->submissions())->toHaveCount(1);
+
+    Bus::assertDispatched(SendEmails::class, fn (SendEmails $job) => invade($job)->site->handle() === 'french');
+})->with([
+    'bare site root' => 'http://localhost/',
+    'no referrer' => null,
+]);
+
+it('sends the emails using the site of the referrer when it matches a site', function () {
+    Bus::fake(SendEmails::class);
+
+    Site::setSites([
+        'german' => ['name' => 'Deutsch', 'url' => 'http://localhost/de', 'locale' => 'de_CH'],
+        'french' => ['name' => 'Français', 'url' => 'http://localhost/fr', 'locale' => 'fr_FR'],
+    ]);
+    Site::setCurrent('french');
+
+    session()->put('_previous.url', 'http://localhost/de/kontakt');
+
+    filledContactForm()
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    Bus::assertDispatched(SendEmails::class, fn (SendEmails $job) => invade($job)->site->handle() === 'german');
 });
 
 function filledContactForm(array $values = []): \Livewire\Features\SupportTesting\Testable
