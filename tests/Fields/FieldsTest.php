@@ -26,8 +26,8 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-    Blueprint::find('forms.contact')->delete();
-    StatamicForm::find('contact')->delete();
+    Blueprint::find('forms.contact')?->delete();
+    StatamicForm::find('contact')?->delete();
 });
 
 it('can set and get the value', function () {
