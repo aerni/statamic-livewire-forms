@@ -61,7 +61,13 @@ trait HandlesSubmission
 
     protected function sendEmails(): self
     {
-        SendEmails::dispatch($this->submission, Site::findByUrl(URL::previous()));
+        /**
+         * The previous URL can be the bare site root or a URL that belongs to no site, e.g. when the
+         * browser trims the referrer to its origin. Fall back to the site the form was rendered on.
+         */
+        $site = Site::findByUrl(URL::previous()) ?? Site::current();
+
+        SendEmails::dispatch($this->submission, $site);
 
         return $this;
     }
